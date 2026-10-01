@@ -376,8 +376,8 @@ class cImpresion(context: Context) {
         }
 
         if (cabeceraVenta.cliente.razonSocial.length > 0) {
-            if (docVenta.docReceptor.length > 0) {
-                docVenta.nombreReceptor = "Cliente:\n" + docVenta.docReceptor + "\n" +
+            if (cabeceraVenta.cliente.numeroRuc.length > 0) {
+                docVenta.nombreReceptor = "Cliente:\n" + cabeceraVenta.cliente.numeroRuc + "\n" +
                         cabeceraVenta.cliente.razonSocial.replaceSpecialChar + "\n"
             } else {
                 docVenta.nombreReceptor =
@@ -393,7 +393,11 @@ class cImpresion(context: Context) {
             }
         }*/
         if (cabeceraVenta.fechaVenta != null) {
-            docVenta.fechaEmision = "Fecha emision \n${cabeceraVenta.fechaVenta}"
+            if (ancho == 2) {
+                docVenta.fechaEmision = String.format("%48s", "Fecha emision: ${cabeceraVenta.fechaVenta}")
+            } else {
+                docVenta.fechaEmision = "Fecha emision :\n${cabeceraVenta.fechaVenta}"
+            }
         }
         if (cabeceraVenta.numSerie != null)
             docVenta.serie = cabeceraVenta.numSerie

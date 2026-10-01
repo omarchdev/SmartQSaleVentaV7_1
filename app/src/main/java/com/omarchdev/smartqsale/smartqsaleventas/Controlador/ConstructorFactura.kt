@@ -61,9 +61,10 @@ class ConstructorFactura(){
             linea += chunk + "\n"
         }
 
-        linea=linea+ completarEspaciosI(14,p.cantidad.fUnid)+
-                completarEspaciosI(9,p.precioOriginal.fortMoneda)+
-                completarEspaciosI(9,p.precioVentaFinal.fortMoneda)
+        linea += completarEspacios(5, p.unidad_medida_impresion) +
+                completarEspaciosI(9, p.cantidad.fUnid) +
+                completarEspaciosI(9, p.precioOriginal.fortMoneda) +
+                completarEspaciosI(9, p.precioVentaFinal.fortMoneda)
 
         return linea
 
@@ -101,12 +102,12 @@ class ConstructorFactura(){
         }
 
         if(p.isControlTiempo){
-            linea=linea+p.informacionAdicionalTiempo
+            linea=linea+p.informacionAdicionalTiempo + "\n"
         }
-        linea=linea+ completarEspaciosI(5,p.unidad_medida_impresion)+
-                completarEspaciosI(9,p.cantidad.fUnid)+
-                completarEspaciosI(9,p.precioOriginal.fortMoneda)+
-                completarEspaciosI(9,p.precioVentaFinal.fortMoneda)
+        linea += completarEspacios(5, p.unidad_medida_impresion) +
+                completarEspaciosI(9, p.cantidad.fUnid) +
+                completarEspaciosI(9, p.precioOriginal.fortMoneda) +
+                completarEspaciosI(9, p.precioVentaFinal.fortMoneda)
 
         return linea
 
@@ -281,45 +282,41 @@ class ConstructorFactura(){
     }
 
     private fun item(p: ProductoEnVenta): String {
-        var n = "[" + p.cantidad.fUnid + "]" + p.productName
+        var n = p.productName
         val textoDescuento = if (p.montoDescuento.compareTo(BigDecimal.ZERO) == 0) "" else "(${p.montoDescuento.fortMoneda3})"
 
-        val colNombre = 24
+        val totalAncho = 48
+        val colUnit = 12
         val colPU = 12
         val colPT = 12
+        val colCant = 12
 
         var linea = ""
         val chunks = mutableListOf<String>()
         var tempN = n
         while (tempN.isNotEmpty()) {
-            if (tempN.length <= colNombre) {
-                chunks.add(completarEspacios(colNombre, tempN))
+            if (tempN.length <= totalAncho) {
+                chunks.add(completarEspacios(totalAncho, tempN))
                 tempN = ""
             } else {
-                chunks.add(tempN.substring(0, colNombre))
-                tempN = tempN.substring(colNombre)
+                chunks.add(tempN.substring(0, totalAncho))
+                tempN = tempN.substring(totalAncho)
             }
         }
 
-        if (chunks.isEmpty()) chunks.add(completarEspacios(colNombre, ""))
+        if (chunks.isEmpty()) chunks.add(completarEspacios(totalAncho, ""))
 
         for (i in chunks.indices) {
-            when (i) {
-                0 -> {
-                    linea += chunks[i] + completarEspaciosI(colPU, p.precioOriginal.fortMoneda3) +
-                            completarEspaciosI(colPT, p.precioVentaFinal.fortMoneda3) + "\n"
-                }
-                1 -> {
-                    linea += chunks[i] + completarEspaciosI(colPU, textoDescuento) + completarEspacios(colPT, "") + "\n"
-                }
-                else -> {
-                    linea += chunks[i] + "\n"
-                }
-            }
+            linea += chunks[i] + "\n"
         }
 
-        if (chunks.size == 1 && textoDescuento.isNotEmpty()) {
-            linea += completarEspacios(colNombre, "") + completarEspaciosI(colPU, textoDescuento) + completarEspacios(colPT, "") + "\n"
+        linea += completarEspacios(colUnit, p.unidad_medida_impresion) +
+                completarEspaciosI(colCant, p.cantidad.fUnid) +
+                completarEspaciosI(colPU, p.precioOriginal.fortMoneda3) +
+                completarEspaciosI(colPT, p.precioVentaFinal.fortMoneda3) + "\n"
+
+        if (textoDescuento.isNotEmpty()) {
+            linea += completarEspaciosI(totalAncho, textoDescuento) + "\n"
         }
 
         return linea

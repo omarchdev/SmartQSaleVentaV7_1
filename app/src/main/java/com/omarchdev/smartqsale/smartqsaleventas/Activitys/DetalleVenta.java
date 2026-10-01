@@ -166,6 +166,7 @@ public class DetalleVenta extends ActivityParent
         rvAdapterPagosEnVenta = new RvAdapterPagosEnVenta(0);
         rvAdapterPagosEnVenta.setTypeView(type);
         rvMetodosPago.setAdapter(rvAdapterPagosEnVenta);
+        rvMetodosPago.setAdapter(rvAdapterPagosEnVenta);
         fabEnvioCpe.setVisibility(View.GONE);
         txtEstadoDocumentoCpe.setVisibility(View.GONE);
         fabImprimirVenta.setOnClickListener(this);
@@ -271,7 +272,8 @@ public class DetalleVenta extends ActivityParent
     }
 
     private void ConfirmarCancelarVenta() {
-
+        String a=cabeceraVenta.getNumSerie().trim();
+        String b=cabeceraVenta.getNumeroCorrelativo().trim();
         if (cabeceraVenta.getNumSerie() != null && cabeceraVenta.getNumeroCorrelativo() != null) {
             if (cabeceraVenta.getNumSerie().trim().isEmpty() && cabeceraVenta.getNumeroCorrelativo().trim().isEmpty()) {
                 new AlertDialog.Builder(this).setTitle("ATENCIÓN").setPositiveButton("Si", new DialogInterface.OnClickListener() {

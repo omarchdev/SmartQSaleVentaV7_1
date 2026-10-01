@@ -119,9 +119,9 @@ class ConfigDiasEntregaFragment : Fragment(), CompoundButton.OnCheckedChangeList
         }
     }
 
-    override fun onCheckedChanged(buttonView: CompoundButton?, isChecked: Boolean) {
+    override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
 
-        viewModel.GuardarDiaSemana(buttonView!!.id, isChecked)
+        viewModel.GuardarDiaSemana(buttonView.id, isChecked)
 
     }
 

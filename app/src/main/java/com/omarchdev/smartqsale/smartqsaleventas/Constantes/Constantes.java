@@ -647,7 +647,7 @@ public abstract class Constantes {
 
 
    //     public static final String BASE_URL_API = "http://192.99.154.9:7003/";
-//        public static final String BASE_URL_API = "http://192.99.154.9:8064/";
+//        public static final String BAS    E_URL_API = "http://192.99.154.9:8064/";
 
         //public static final String BASE_URL_API = "http://161.132.38.45:8081/";
        // public static final String BASE_URL_API = "http://192.168.1.7:8003/";

@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.os.Bundle;
 
 import androidx.cardview.widget.CardView;
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -15,7 +16,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.RelativeLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.github.mikephil.charting.charts.PieChart;
@@ -59,7 +59,7 @@ public class resumenFlujoCaja extends Fragment implements View.OnClickListener, 
     final int CODE_RESULT_ID_CAJA = 1;
     List<mResumenFlujoCaja> listA;
     List<mResumenFlujoCaja> listB;
-    ScrollView scrollView, sv;
+    NestedScrollView scrollView, sv;
     RelativeLayout rlProgress, rl;
     mCierre cierre;
     int idCierreCaja;
@@ -133,7 +133,7 @@ public class resumenFlujoCaja extends Fragment implements View.OnClickListener, 
         txtPeriodoCaja = (TextView) v.findViewById(R.id.txtPeriodoCaja);
         cvSelectCierre = (CardView) v.findViewById(R.id.cv_select_cierre);
         rlProgress = (RelativeLayout) v.findViewById(R.id.rlProgressBar);
-        scrollView = (ScrollView) v.findViewById(R.id.svDatos);
+        scrollView = (NestedScrollView) v.findViewById(R.id.svDatos);
         imgBarchart = (ImageView) v.findViewById(R.id.imgBarChart);
 
         cvSelectCierre.setOnClickListener(this);
@@ -153,19 +153,16 @@ public class resumenFlujoCaja extends Fragment implements View.OnClickListener, 
         txtMensaje=v.findViewById(R.id.txtMensaje);
         rvAdapterResumenMedioPago = new RvAdapterResumenMedioPago();
         rvResumenMedioPago.setAdapter(rvAdapterResumenMedioPago);
-        rvResumenMedioPago.setHasFixedSize(true);
         rvResumenMedioPago.setNestedScrollingEnabled(false);
         chartProductos=v.findViewById(R.id.chartProductos);
         chartResumenPago=v.findViewById(R.id.chartResumenPago);
         rvA.setLayoutManager(new LinearLayoutManager(getActivity()));
         rvA.setNestedScrollingEnabled(false);
         rvA.setAdapter(rvAdapterResumenCaja);
-        rvA.setHasFixedSize(true);
 
         rvB.setLayoutManager(new LinearLayoutManager(getActivity()));
         rvB.setNestedScrollingEnabled(false);
         rvB.setAdapter(rvAdapterResumenCajaB);
-        rvB.setHasFixedSize(true);
         mChart.setVisibility(View.GONE);
         imgBarchart.setVisibility(View.VISIBLE);
         txtMensaje.setVisibility(View.VISIBLE);

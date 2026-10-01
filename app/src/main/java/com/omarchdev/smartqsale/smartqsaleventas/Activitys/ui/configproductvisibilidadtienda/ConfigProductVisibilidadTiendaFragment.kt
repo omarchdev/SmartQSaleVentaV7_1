@@ -54,8 +54,8 @@ class ConfigProductVisibilidadTiendaFragment : Fragment(), CompoundButton.OnChec
         })
     }
 
-    override fun onCheckedChanged(buttonView: CompoundButton?, isChecked: Boolean) {
-        viewModel.ActualizarVisibilidadTiendaProducto(buttonView!!.id,isChecked)
+    override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
+        viewModel.ActualizarVisibilidadTiendaProducto(buttonView.id, isChecked)
     }
 
 }

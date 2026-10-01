@@ -23,23 +23,29 @@ class cFormateadorImpresion {
 
     fun obtenerCabecerasTicket(ancho: Int): String {
         return if (ancho == 2) {
-            completarEspacios(24, "Descripcion") +
-                    completarEspaciosI(12, "P.U") +
-                    completarEspaciosI(12, "P.T")
+            "DESCRIPCION" +
+            completarEspaciosI(12, "CANT") +
+            completarEspaciosI(12, "P.UNIT") +
+            completarEspaciosI(12, "IMPORTE")
         } else {
-            completarEspacios(14, "Desc.") +
-                    completarEspaciosI(9, "P.U") +
-                    completarEspaciosI(9, "P.T")
+            "DESCRIPCION" +
+            completarEspacios(5, "UND") +
+            completarEspaciosI(9, "CANT") +
+            completarEspaciosI(9, "P.U") +
+            completarEspaciosI(9, "P.T")
         }
     }
 
     fun obtenerCabecerasTicketPedido(ancho: Int): String {
         return if (ancho == 2) {
-            completarEspacios(24, "Descripcion") +
-                    completarEspaciosI(12, "P.U") +
-                    completarEspaciosI(12, "P.T")
+            "DESCRIPCION" +
+            completarEspaciosI(12, "CANT") +
+            completarEspaciosI(12, "P.UNIT") +
+            completarEspaciosI(12, "IMPORTE")
         } else {
-             completarEspacios(14, "Desc.") +
+             "DESCRIPCION" +
+             completarEspacios(5, "UND") +
+             completarEspaciosI(9, "CANT") +
                     completarEspaciosI(9, "P.U") +
                     completarEspaciosI(9, "P.T")
         }
