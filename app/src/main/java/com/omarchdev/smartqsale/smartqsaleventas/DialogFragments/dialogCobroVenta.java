@@ -127,7 +127,7 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
             .addConverterFactory(GsonConverterFactory.create()).build();
     IPedidoRespository iPedidoRespository = retro.create(IPedidoRespository.class);
 
-    public dialogCobroVenta() {
+    public  dialogCobroVenta() {
 
     }
 

@@ -1247,7 +1247,7 @@ public class BdConnectionSql {
         if (conn != null) {
             try {
                 cs = conn.prepareCall("{call " + Constantes.storedProcedure.sp_InsertarCliente +
-                        " (?,?,?,?,?,?,?,?,?,?,?,?,?) }");
+                        " (?,?,?,?,?,?,?,?,?,?,?,?,?,?) }");
 
                 cs.setInt(1, customer.getiId());
                 cs.setString(2, customer.getcName());
@@ -1263,6 +1263,11 @@ public class BdConnectionSql {
                 cs.setString(11, customer.getRazonSocial());
                 cs.setString(12, customer.getNumeroRuc());
                 cs.setInt(13, customer.getIdTipoDocumento());
+                if (customer.getcCodigoAdicional1() == null || customer.getcCodigoAdicional1().trim().isEmpty()) {
+                    cs.setNull(14, Types.VARCHAR);
+                } else {
+                    cs.setString(14, customer.getcCodigoAdicional1().trim());
+                }
                 cs.execute();
                 ResultSet set = cs.getResultSet();
 
@@ -8690,6 +8695,9 @@ public class BdConnectionSql {
                     Constantes.ConfigTienda.iTipoListaProductosPantallaPedido= rs.getByte("iTipoListaProductosPantallaPedido");
                     Constantes.ConfigTienda.bUsaListaPrecios=rs.getBoolean("bUsaListaPrecios");
                     Constantes.ConfigTienda.bMantenerVendedorEntreVentas=rs.getBoolean("bMantenerVendedorEntreVentas");
+                    Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido=rs.getBoolean("bSeleccionar_cliente_iniciar_pedido");
+                    Constantes.ConfigTienda.bCliente_usa_codigo_adicional1=rs.getBoolean("bCliente_usa_codigo_adicional1");
+                    Constantes.ConfigTienda.bsolicitar_clave_anulacion=rs.getBoolean("bsolicitar_clave_anulacion");
 
 
                 }

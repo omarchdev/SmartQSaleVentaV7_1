@@ -371,6 +371,9 @@ public abstract class Constantes {
 
         public static boolean bUsaListaPrecios;
         public static boolean bMantenerVendedorEntreVentas;
+        public static boolean bSeleccionar_cliente_iniciar_pedido;
+        public static boolean bCliente_usa_codigo_adicional1;
+        public static boolean bsolicitar_clave_anulacion;
 
 
     }
@@ -638,12 +641,12 @@ public abstract class Constantes {
         public static final String TIPO_CONSULTA = "2";
         public static final String BASE_URL_TEMP = "http://161.132.56.226:7001/";
         // public static final String BASE_URL= "http://161.132.56.226:7002/";
-         public static final String BASE_URL= "http://161.132.56.226:7003/";
+         public static final String BASE_URL= "http://161.132.56.226:7100/";
 
         //public static final String BASE_URL = "http://ventas.mbsoftperu.com/App/";
         public static final String BASE_URL_API_TEMP = "http://161.132.56.226:7001/";
 //        public static final String BASE_URL_API = "http://161.132.56.226:7002/";
-        public static final String BASE_URL_API = "http://161.132.56.226:7003/";
+        public static final String BASE_URL_API = "http://161.132.56.226:7100/";
 
 
    //     public static final String BASE_URL_API = "http://192.99.154.9:7003/";

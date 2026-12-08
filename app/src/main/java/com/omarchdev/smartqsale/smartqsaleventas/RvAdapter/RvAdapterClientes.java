@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.omarchdev.smartqsale.smartqsaleventas.ClickListener;
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.MenuResources;
 import com.omarchdev.smartqsale.smartqsaleventas.ImagenesController.ImagenesController;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mCustomer;
@@ -209,12 +210,21 @@ public class RvAdapterClientes extends RecyclerView.Adapter<RecyclerView.ViewHol
             }
 
 
-            if(!list.get(position).getControl1().trim().isEmpty()){
-
+            if (!list.get(position).getControl1().trim().isEmpty()) {
                 h.txtNumDocumento.setText(list.get(position).getControl1().trim());
-
             }
-        }catch (Exception ex) {
+
+            String codAdicional = list.get(position).getcCodigoAdicional1();
+            if (Constantes.ConfigTienda.bCliente_usa_codigo_adicional1
+                    && codAdicional != null
+                    && !codAdicional.trim().isEmpty()) {
+                h.txtEmailCliente.setVisibility(View.VISIBLE);
+                h.txtEmailCliente.setText("Codigo Trabajador: " + codAdicional.trim());
+            } else {
+                h.txtEmailCliente.setText("");
+                h.txtEmailCliente.setVisibility(View.GONE);
+            }
+        } catch (Exception ex) {
             Toast.makeText(context, ex.toString(), Toast.LENGTH_SHORT).show();
         }
 

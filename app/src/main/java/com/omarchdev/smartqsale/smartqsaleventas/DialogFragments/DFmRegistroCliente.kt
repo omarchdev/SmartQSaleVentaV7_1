@@ -114,6 +114,11 @@ class DFmRegistroCliente(): DialogFragment(), ListenerResultadosGeneric<ArrayLis
         btnPositive.setOnClickListener(this)
         btnNegative.setOnClickListener(this)
         btnConsulta.setOnClickListener(this)
+        edtCodigoAdicional1.visibility = if (Constantes.ConfigTienda.bCliente_usa_codigo_adicional1) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
         ObtenerResultadosBusqueda(ArrayList(Constantes.TiposDocumentoId.listadoDocumentos))
     }
     override fun onClick(v: View?) {
@@ -220,6 +225,10 @@ class DFmRegistroCliente(): DialogFragment(), ListenerResultadosGeneric<ArrayLis
         cliente.setcDireccion(edtDireccionCliente.editText?.text.toString())
         cliente.setcEmail(edtNumeroEmail.editText?.text.toString())
         cliente.setcNumberPhone(edtNumeroTelefono.editText?.text.toString())
+        if (Constantes.ConfigTienda.bCliente_usa_codigo_adicional1) {
+            val codAdicional = edtCodigoAdicional1.editText?.text?.toString()?.trim()
+            cliente.setcCodigoAdicional1(if (codAdicional.isNullOrEmpty()) null else codAdicional)
+        }
         cliente.idTipoDocumento=listaDocumento?.get(spnTipoDocumento.selectedItemPosition)!!.idTipoDocumento
         asyncClientes.setContext(activity)
         if(permitir){
@@ -248,6 +257,7 @@ class DFmRegistroCliente(): DialogFragment(), ListenerResultadosGeneric<ArrayLis
         edtDireccionCliente.editText?.setText("${cliente.getcDireccion()}")
         edtNumeroEmail.editText?.setText("${cliente.getcEmail()}")
         edtNumeroTelefono.editText?.setText("${cliente.getcNumberPhone()}")
+        edtCodigoAdicional1.editText?.setText(cliente.getcCodigoAdicional1() ?: "")
 
         txtTitulo.text="Editar Cliente"
     }

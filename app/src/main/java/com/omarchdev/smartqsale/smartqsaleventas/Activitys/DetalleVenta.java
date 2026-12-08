@@ -9,9 +9,12 @@ import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.AsyncTask;
 import android.os.Bundle;
+import android.text.InputType;
 import android.util.Log;
 import android.view.View;
 import android.webkit.WebView;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -264,11 +267,101 @@ public class DetalleVenta extends ActivityParent
                             .setPositiveButton("Aceptar", null)
                             .show();
                     } else {
-                        ConfirmarCancelarVenta();
+                        if (Constantes.ConfigTienda.bsolicitar_clave_anulacion) {
+                            SolicitarClaveAnulacion();
+                        } else {
+                            ConfirmarCancelarVenta();
+                        }
                     }
                 }
             }
         );
+    }
+
+    private void SolicitarClaveAnulacion() {
+        final EditText edtClave = new EditText(context);
+        edtClave.setHint("Ingrese la clave del día");
+        edtClave.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            edtClave.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        }
+
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padPx = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(padPx, padPx / 2, padPx, 0);
+        container.addView(edtClave);
+
+        new AlertDialog.Builder(context)
+                .setTitle("Clave de anulación")
+                .setMessage("Ingrese la clave de autorización para anular la venta:")
+                .setView(container)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Verificar", (d, which) -> {
+                    String clave = edtClave.getText() != null ? edtClave.getText().toString().trim() : "";
+                    if (clave.isEmpty()) {
+                        Toast.makeText(context, "Debe ingresar la clave de anulación.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    new VerificarClaveAnularVentaTask().execute(clave);
+                })
+                .show();
+    }
+
+    private class VerificarClaveAnularVentaTask extends AsyncTask<String, Void, ResultProcces> {
+        ProgressDialog progress;
+
+        @Override
+        protected void onPreExecute() {
+            super.onPreExecute();
+            progress = mostrarMensaje();
+            progress.show();
+        }
+
+        @Override
+        protected ResultProcces doInBackground(String... strings) {
+            try {
+                SolicitudEnvio<String> solicitud = new SolicitudEnvio<>(
+                        codeCia,
+                        TIPO_CONSULTA,
+                        strings[0],
+                        Constantes.Terminal.idTerminal,
+                        Constantes.Usuario.idUsuario
+                );
+                return iVentaRepository.VerificarClaveAnularVenta(solicitud).execute().body();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                return null;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(ResultProcces result) {
+            super.onPostExecute(result);
+            if (progress != null && progress.isShowing()) {
+                progress.dismiss();
+            }
+            if (result == null) {
+                new AlertDialog.Builder(context)
+                        .setTitle("Atención")
+                        .setMessage("Error de conexión al verificar la clave de anulación.")
+                        .setPositiveButton("Aceptar", null)
+                        .show();
+                return;
+            }
+            if (result.getPermitir()) {
+                ConfirmarCancelarVenta();
+            } else {
+                String msg = result.getMessageResult() != null && !result.getMessageResult().isEmpty()
+                        ? result.getMessageResult()
+                        : "La clave de anulación ingresada es incorrecta.";
+                new AlertDialog.Builder(context)
+                        .setTitle("Clave incorrecta")
+                        .setMessage(msg)
+                        .setPositiveButton("Aceptar", null)
+                        .show();
+            }
+        }
     }
 
     private void ConfirmarCancelarVenta() {

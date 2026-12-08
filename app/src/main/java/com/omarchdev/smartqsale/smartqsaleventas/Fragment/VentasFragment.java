@@ -222,6 +222,9 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
     DetalleVenta detalleVenta;
     ImageButton imgBtnScan, btnScanPlaca, imgCandado, imgArrowDisplay;
     boolean permitirGuardarPedido;
+    boolean abrirHistorialDespuesDeReservar = false;
+    private boolean pendienteSeleccionClientePostVenta = false;
+    private boolean pendienteSeleccionClienteNuevoPedido = false;
     List<mProduct> productList;
     RecyclerView rv;
     Numero_a_Letra a;
@@ -602,10 +605,11 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
                 return true;
             case R.id.actionHistorialPedidos:
                 if (detalleVenta.getLongitud() == 0) {
+                    abrirHistorialDespuesDeReservar = false;
                     MostrarHistorialPedidos();
                 } else if (detalleVenta.getLongitud() > 0) {
+                    abrirHistorialDespuesDeReservar = true;
                     mostrarDialogGuardarPedido(true);
-
                 }
                 return true;
 
@@ -1523,7 +1527,7 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
             @Override
             public void PermitirVentaPedido() {
                 listTemporal.addAll(detalleVenta.getProductoEnVentaList());
-                new ProcesarVenta().execute(cabeceraPedido.getIdCabecera(), tp);
+                    new ProcesarVenta().execute(cabeceraPedido.getIdCabecera(), tp);
 
             }
 
@@ -2953,8 +2957,11 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
                         public void ExitoReservar() {
 
                             if (info.getReservaPedido()) {
-
                                 GenerarNuevoPedido();
+                                if (abrirHistorialDespuesDeReservar) {
+                                    abrirHistorialDespuesDeReservar = false;
+                                    MostrarHistorialPedidos();
+                                }
                             }
                         }
 
@@ -3042,6 +3049,12 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
     @Override
     public void FinalizarVenta() {
         listTemporal.clear();
+        if (pendienteSeleccionClientePostVenta) {
+            pendienteSeleccionClientePostVenta = false;
+            if (Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido) {
+                mostrarSeleccionCliente();
+            }
+        }
     }
 
     @Override
@@ -3171,9 +3184,11 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
     }
 
     private void mostrarSeleccionCliente() {
-        //  DialogFragment dialogFragment = selectCustomer;
+        if (!isAdded() || selectCustomer == null || selectCustomer.isAdded()
+                || getParentFragmentManager().findFragmentByTag("seleccionCliente") != null) {
+            return;
+        }
         selectCustomer.setContext(getContext());
-        //dialogFragment.show(getParentFragmentManager(), "seleccionCliente");
         selectCustomer.show(getParentFragmentManager(), "seleccionCliente");
     }
 
@@ -3579,10 +3594,11 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         if (requestCode == CODE_REQUEST_RESULT) {
             if (resultCode == RESULT_CANCELED) {
 
-            } else {
+            } else if (resultCode == Activity.RESULT_OK && data != null) {
                 int id = data.getIntExtra("RESULTADOID", 0);
-                new ObtenerPedido().execute(id);
-
+                if (id != 0) {
+                    new ObtenerPedido().execute(id);
+                }
             }
         }
 
@@ -3771,6 +3787,10 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
 
                 }
             VerificarListenerVendedor();
+            if (Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido
+                    && (cliente == null || cliente.getiId() == 0)) {
+                mostrarSeleccionCliente();
+            }
         }
     }
 
@@ -3841,6 +3861,12 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
                 btnZonaServicio.setText(textoZonaServicio);
             }
             asyncPedido.ConsultaAforoDisponible();
+            if (pendienteSeleccionClienteNuevoPedido) {
+                pendienteSeleccionClienteNuevoPedido = false;
+                if (Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido) {
+                    mostrarSeleccionCliente();
+                }
+            }
 
         }
     }
@@ -3899,7 +3925,7 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         }
     }
 
-    private class ObtenerPedido extends AsyncTask<Integer, Void, Void> {
+    private class ObtenerPedido extends AsyncTask<Integer, Void, Boolean> {
         int idNuevo;
         List<ProductoEnVenta> listproducto;
 
@@ -3911,130 +3937,105 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         }
 
         @Override
-        protected Void doInBackground(Integer... integers) {
+        protected Boolean doInBackground(Integer... integers) {
             idNuevo = integers[0];
-            controladorVentas.CambioPedidoActualPorReservado(idCabeceraActual, idNuevo);
-            idCabeceraActual = idNuevo;
-            cabeceraPedido = controladorVentas.getCabeceraUltimoPedido(idNuevo);
-            listproducto = controladorVentas.getDetallePedidoId(cabeceraPedido.getIdCabecera());
-            return null;
+            try {
+                controladorVentas.CambioPedidoActualPorReservado(idCabeceraActual, idNuevo);
+                idCabeceraActual = idNuevo;
+                cabeceraPedido = controladorVentas.getCabeceraUltimoPedido(idNuevo);
+                if (cabeceraPedido != null && cabeceraPedido.getIdCabecera() != 0) {
+                    listproducto = controladorVentas.getDetallePedidoId(cabeceraPedido.getIdCabecera());
+                    return true;
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return false;
         }
 
         @Override
-        protected void onPostExecute(Void aVoid) {
-            super.onPostExecute(aVoid);
+        protected void onPostExecute(Boolean success) {
+            super.onPostExecute(success);
+            if (dialog != null && dialog.isShowing()) {
+                dialog.dismiss();
+            }
 
-                productoEnVentaTempVehiculo = new ProductoEnVenta();
-                if (cabeceraPedido.getZonaServicio().getDescripcion().length() > 0) {
-                    btnZonaServicio.setText(cabeceraPedido.getZonaServicio().getDescripcion());
+            if (success == null || !success || cabeceraPedido == null) {
+                Toast.makeText(context, "No se pudo recuperar la información del pedido", Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            productoEnVentaTempVehiculo = new ProductoEnVenta();
+            if (cabeceraPedido.getZonaServicio() != null && cabeceraPedido.getZonaServicio().getDescripcion() != null && cabeceraPedido.getZonaServicio().getDescripcion().length() > 0) {
+                btnZonaServicio.setText(cabeceraPedido.getZonaServicio().getDescripcion());
+                s = cabeceraPedido.getZonaServicio();
+            } else if (btnZonaServicio != null) {
+                btnZonaServicio.setText(textoZonaServicio);
+            }
+
+            CambiarPantallaEstadoProductoUnico(cabeceraPedido.getcEstadoEntregaPedido());
+            observacion = cabeceraPedido.getObservacion();
+            if (listproducto == null) {
+                listproducto = new ArrayList<>();
+            }
+            ActualizarInterfazDetallePedido(listproducto);
+
+            if (productoEnVentaTempVehiculo.getIdProducto() != 0) {
+                if (edtPlaca != null && cabeceraPedido.getZonaServicio() != null) {
+                    edtPlaca.setText(cabeceraPedido.getZonaServicio().getDescripcion());
                 }
-                CambiarPantallaEstadoProductoUnico(cabeceraPedido.getcEstadoEntregaPedido());
-                observacion = cabeceraPedido.getObservacion();
-                ActualizarInterfazDetallePedido(listproducto);
-                if (productoEnVentaTempVehiculo.getIdProducto() != 0) {
-                    if (edtPlaca != null) {
-                        edtPlaca.setText(cabeceraPedido.getZonaServicio().getDescripcion());
-                    }
-                }
-  /*
-                for (int i = 0; i < listproducto.size(); i++) {
-                    if (listproducto.get(i).isEsPack()) {
-                        listproducto.get(i).inicializarLista();
-                        for (int a = 0; a < listproducto.size(); a++) {
-                            if (listproducto.get(a).isEsDetallePack() && listproducto.get(a).getIdProductoPadre()
-                                    == listproducto.get(i).getIdDetallePedido()) {
-                                listproducto.get(i).getProductoEnVentaList().add(
-                                        new ProductoEnVenta(listproducto.get(a).getIdProducto(),
-                                                listproducto.get(a).getProductName(),
-                                                listproducto.get(a).getItemNum(),
-                                                listproducto.get(a).getCantidad(),
-                                                new BigDecimal(0), new BigDecimal(0), ""));
-                            }
-                        }
-                    }
-                }
+            }
 
-                Iterator itr = listproducto.iterator();
-                while (itr.hasNext()) {
-                    ProductoEnVenta productoEnVenta = (ProductoEnVenta) itr.next();
-                    if (productoEnVenta.isEsDetallePack())
-                        if (!productoEnVenta.isProductoUnico()) {
-                            itr.remove();
-                        } else {
-                            EstadoPedidoRecuperado();
+            EstadoBloqueoVendedor = false;
+            imgCandado.setImageDrawable(getResources().getDrawable(R.drawable.ic_lock_open_variant_white_24dp));
 
-
-                            ProductoEnVenta tempProducto = productoEnVenta;
-                            productoTempTiempoVehiculo.setIdProduct(tempProducto.getIdProducto());
-                            if (edtHoraIngreso != null) {
-                                edtHoraIngreso.setText(tempProducto.getHoraInicio());
-                            }
-                            if (edtObservacion != null) {
-                                edtObservacion.setText(cabeceraPedido.getObservacion());
-                            }
-
-                            if (edtHoraSalida != null) {
-                                edtHoraSalida.setText(tempProducto.getHoraFinal());
-                            }
-                            edtTiempoTranscurrido.setText("0");
-                            edtEtapaCont.setText("0");
-                            edtEspaciosLibres.setText("0");
-                            timeDataInicio = tempProducto.getTiempoInicio();
-                            timeDataSalida = tempProducto.getTiempoInicio();
-
-                            if (imgTipoLista != null && getContext() != null) {
-                                switch (tempProducto.getITipoImagen()) {
-                                    case 1:
-                                        imgTipoLista.setImageResource(getContext().getResources().getIdentifier("@drawable/" + tempProducto.getCCodigoImagen(), null, getContext().getPackageName()));
-
-                                        break;
-                                    case 2:
-                                        imgTipoLista.setImageBitmap(BitmapFactory.decodeByteArray(tempProducto.getImage(), 0, tempProducto.getImage().length));
-
-                                        break;
-                                }
-                            }
-
-                            productoEnVentaTempVehiculo = productoEnVenta;
-                            productoTempTiempoVehiculo = new mProduct();
-                            itr.remove();
-                        }
-                }
-
-
-                detalleVenta.setProductoEnVentaList(listproducto);
-                if (detalleVenta.getLongitud() > 0) {
-                    adapterDetalleVenta.setNumeroItem(detalleVenta.getUltimoProductoIngresado().getItemNum() + 1);
-                } else if (detalleVenta.getLongitud() == 0) {
-                    adapterDetalleVenta.setNumeroItem(1);
-                }
-*/
-                EstadoBloqueoVendedor = false;
-                imgCandado.setImageDrawable(getResources().getDrawable(R.drawable.ic_lock_open_variant_white_24dp));
-                //     adapterDetalleVenta.AddElementList(detalleVenta.getProductoEnVentaList());
-                //        modificarCantidadProductos();
+            // Sincronizar Vendedor
+            if (cabeceraPedido.getVendedor() != null && cabeceraPedido.getVendedor().getIdVendedor() != 0) {
+                ObtenerInformacionVendedor(cabeceraPedido.getVendedor());
+            } else {
                 vendedor.setIdVendedor(cabeceraPedido.getIdVendedor());
                 vendedor.setPrimerNombre(cabeceraPedido.getNombreVendedor());
-                cliente = cabeceraPedido.getCliente();
                 if (vendedor.getIdVendedor() != 0) {
                     btnElegirVendedor.setText(vendedor.getPrimerNombre());
-                } else if (vendedor.getIdVendedor() == 0) {
+                } else {
                     btnElegirVendedor.setText("VENDEDOR");
                 }
+            }
+
+            // Sincronizar Cliente
+            if (cabeceraPedido.getCliente() != null && cabeceraPedido.getCliente().getiId() != 0) {
+                ObtenerInformacionCliente(cabeceraPedido.getCliente());
+            } else {
+                cliente = cabeceraPedido.getCliente() != null ? cabeceraPedido.getCliente() : new mCustomer();
                 if (cliente.getiId() != 0) {
-                    btnElegirCliente.setText(cliente.getcName());
-                } else if (cliente.getiId() == 0) {
+                    String nombreCliente = cliente.getcName() != null && !cliente.getcName().isEmpty() ? cliente.getcName() : cliente.getRazonSocial();
+                    btnElegirCliente.setText(nombreCliente != null && !nombreCliente.isEmpty() ? nombreCliente : "CLIENTE");
+                } else {
                     btnElegirCliente.setText("CLIENTE");
                 }
-                ActualizaBotonCobrar();
-                //  btnElegirCliente.setText(cliente.getcName());
+            }
+
+            // Restaurar Descuento Global del Pedido
+            TipoDescuento = cabeceraPedido.getTipoDescuento();
+            if (TipoDescuento == 1) {
+                CantidadDescuento = cabeceraPedido.getDescuentoPrecio() != null ? cabeceraPedido.getDescuentoPrecio() : new BigDecimal(0);
+            } else if (TipoDescuento == 2) {
+                CantidadDescuento = cabeceraPedido.getPorcentajeDescuento() != null ? cabeceraPedido.getPorcentajeDescuento() : new BigDecimal(0);
+            } else {
+                TipoDescuento = 0;
+                CantidadDescuento = new BigDecimal(0);
+            }
+            ModificarValorDescuento();
+
+            ActualizaBotonCobrar();
+            if (detalleVenta.getLongitud() > 0) {
                 txtNombreUltimoProductoEnCarrito.setText(detalleVenta.getTextoUltimoItemPedido());
                 txtPrecioUltimoProductoEnCarrito.setText(DecimalControlKt.montoDecimalPrecioSimbolo(detalleVenta.ObtenerPrecioUltimoProducto()));
+            }
 
-                asyncPedido.ConsultaAforoDisponible();
-                ModificarTextoDescuento();
-                cantidad();
-                dialog.dismiss();
+            asyncPedido.ConsultaAforoDisponible();
+            ModificarTextoDescuento();
+            cantidad();
 /*
             if(detalleVenta.ExisteProductoUnico()){
                 EstadoPedidoRecuperado();
@@ -4189,6 +4190,9 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
 
             if (aByte.getValorRespuesta() > 0) {
                 //    PantallaCategorias();
+                if (Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido) {
+                    pendienteSeleccionClientePostVenta = true;
+                }
                 PantallaInicio();
                 MostrarResultadoVenta(listTemporal, cabeceraVenta);
                 if (resultadoComprobante.getCodeSuccess() != 200) {
@@ -4247,6 +4251,9 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
             if (aByte == 100) {
                 observacion = "";
                 dialogCancelar.dismiss();
+                if (Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido) {
+                    pendienteSeleccionClienteNuevoPedido = true;
+                }
                 //  new CargaInformacion().execute();
                 //  dialogCancelar = getProgressDialog("Generando nuevo pedido");
                 GenerarNuevoPedido();

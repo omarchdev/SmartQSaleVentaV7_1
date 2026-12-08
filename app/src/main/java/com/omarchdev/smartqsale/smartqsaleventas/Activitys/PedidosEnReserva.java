@@ -40,6 +40,7 @@ import com.omarchdev.smartqsale.smartqsaleventas.Model.mCustomer;
 import com.omarchdev.smartqsale.smartqsaleventas.R;
 import com.omarchdev.smartqsale.smartqsaleventas.RvAdapter.RvAdapterPedidos;
 
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 
@@ -69,6 +70,9 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
     ListTipoPedidos tiposPedido;
     ProgressBar pb1;
     SwipeRefreshLayout swipePedidos;
+    private android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable searchRunnable;
+    private DownloadListPedidos currentDownloadTask;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -138,13 +142,7 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
         int anio = fecha / 10000;
         int mes = (fecha % 10000) / 100;
         int dia = fecha % 100;
-        if (dia < 10) {
-            return "0" + String.valueOf(dia) + "/" + String.valueOf(mes) + "/" + String.valueOf(anio);
-        }
-
-
-
-        return String.valueOf(dia) + "/" + String.valueOf(mes) + "/" + String.valueOf(anio);
+        return String.format(java.util.Locale.getDefault(), "%02d/%02d/%04d", dia, mes, anio);
     }
 
     private void MostrarDialogDatePicker(byte origen, int year, int month, int day) {
@@ -175,7 +173,7 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
                 break;
             case R.id.btnDeleteCliente:
                 EliminarDatosCliente();
-                new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+                ejecutarDescargaPedidos();
                 break;
             case R.id.txtSeleccionarCliente:
                 MostrarDialogSeleccionCliente();
@@ -205,7 +203,7 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
             this.month = month;
             this.day = day;
             fechaInicio = (year * 10000) + (month * 100) + day;
-            new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+            ejecutarDescargaPedidos();
             btnSelectDate1.setText(convertirFormatoFecha(fechaInicio));
         } else if (origen == 2) {
             this.year = year;
@@ -213,7 +211,7 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
             this.day = day;
             fechaFinal = (year * 10000) + (month * 100) + day;
 
-            new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+            ejecutarDescargaPedidos();
             btnSelectDate2.setText(convertirFormatoFecha(fechaFinal));
         }
     }
@@ -235,13 +233,14 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
         idCliente = customer.getiId();
         txtSelectCliente.setText(customer.getcName() + " " + customer.getcApellidoMaterno());
 
-        new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+        ejecutarDescargaPedidos();
     }
 
     @Override
     public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-        if(position>=0)
-        new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+        if (position >= 0) {
+            ejecutarDescargaPedidos();
+        }
     }
 
     @Override
@@ -256,9 +255,19 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
 
     @Override
     public void onTextChanged(CharSequence s, int start, int before, int count) {
-
-        nroPedido=s.toString();
-        new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+        nroPedido = s.toString();
+        if (searchHandler != null) {
+            if (searchRunnable != null) {
+                searchHandler.removeCallbacks(searchRunnable);
+            }
+            searchRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    ejecutarDescargaPedidos();
+                }
+            };
+            searchHandler.postDelayed(searchRunnable, 350);
+        }
     }
 
     @Override
@@ -268,126 +277,114 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
 
     @Override
     public void onRefresh() {
-
         ActualizarListaPedidos();
-
     }
 
+    @Override
+    public void ActualizarListaPedidos() {
+        ejecutarDescargaPedidos();
+    }
 
-    private class SuspenderPedido extends AsyncTask<mCabeceraPedido,Void,Void>
-    {
-        boolean a,b;
-
-        @Override
-        protected Void doInBackground(mCabeceraPedido... mCabeceraPedidos) {
-            a=dbHelper.ObtenerPermiso(Constantes.ProcesosPantalla.AnularpedidoReserva);
-            if(a){
-
-            }
-            return null;
+    private void ejecutarDescargaPedidos() {
+        if (currentDownloadTask != null && currentDownloadTask.getStatus() == AsyncTask.Status.RUNNING) {
+            currentDownloadTask.cancel(true);
         }
+        currentDownloadTask = new DownloadListPedidos();
+        currentDownloadTask.execute(idCliente, fechaInicio, fechaFinal);
+    }
 
-        @Override
-        protected void onPostExecute(Void aVoid) {
-            super.onPostExecute(aVoid);
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (searchHandler != null && searchRunnable != null) {
+            searchHandler.removeCallbacks(searchRunnable);
+        }
+        if (currentDownloadTask != null && currentDownloadTask.getStatus() == AsyncTask.Status.RUNNING) {
+            currentDownloadTask.cancel(true);
         }
     }
+
     @Override
     public void ObtenerDatoPedidoSupender(mCabeceraPedido cabeceraPedido) {
 
-        if(dbHelper.ObtenerPermiso(Constantes.ProcesosPantalla.AnularpedidoReserva)) {
+        if (dbHelper.ObtenerPermiso(Constantes.ProcesosPantalla.AnularpedidoReserva)) {
             asyncPedido.EliminarPedido(cabeceraPedido.getIdCabecera());
             asyncPedido.setListenerEliminarPedido(new AsyncPedido.ListenerEliminarPedido() {
                 @Override
                 public void EliminarPedidoRespuesta() {
-                    new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
-                    new AlertDialog.Builder(context).
-                            setTitle("Confirmacion").setPositiveButton("Salir", null)
+                    ejecutarDescargaPedidos();
+                    new AlertDialog.Builder(context)
+                            .setTitle("Confirmacion").setPositiveButton("Salir", null)
                             .setMessage("El pedido se eliminó con éxito").create().show();
                 }
 
                 @Override
                 public void ErrorEliminar() {
-                    new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+                    ejecutarDescargaPedidos();
                 }
 
                 @Override
                 public void PedidoNoDisponible() {
-                    new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
+                    ejecutarDescargaPedidos();
                     DialogPedidoNoDisponible();
                 }
             });
-        }else{
+        } else {
             new AlertDialog.Builder(this)
                     .setTitle("Advertencia").setMessage("No tiene permiso para realizar está opción")
-                    .setPositiveButton("Salir",null).create().show();
+                    .setPositiveButton("Salir", null).create().show();
         }
     }
 
     @Override
     public void ObtenerDatoPedidoRegresarVenta(mCabeceraPedido cabeceraPedido) {
-        if(!recuperando){
-
-
-            if(dbHelper.ObtenerPermiso(Constantes.ProcesosPantalla.RecuperarPedidoReserva)){
+        if (!recuperando) {
+            if (dbHelper.ObtenerPermiso(Constantes.ProcesosPantalla.RecuperarPedidoReserva)) {
                 new ObtenerPedido().execute(cabeceraPedido);
-
-            }else{
-
-                Toast.makeText(this,"No tiene permiso para recuperar el pedido",Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, "No tiene permiso para recuperar el pedido", Toast.LENGTH_LONG).show();
             }
         }
-
     }
 
-    private class ObtenerPedido extends AsyncTask<mCabeceraPedido,Void,Boolean>{
+    private class ObtenerPedido extends AsyncTask<mCabeceraPedido, Void, Boolean> {
 
         Dialog dialog;
         DialogCargaAsync dialogCargaAsync;
+
         @Override
         protected void onPreExecute() {
             super.onPreExecute();
-            recuperando=true;
-            dialogCargaAsync=new DialogCargaAsync(context);
-            dialog= dialogCargaAsync.getDialogCarga("Obteniendo pedido...");
+            recuperando = true;
+            dialogCargaAsync = new DialogCargaAsync(context);
+            dialog = dialogCargaAsync.getDialogCarga("Obteniendo pedido...");
             dialog.show();
         }
 
-        boolean a,b;
         mCabeceraPedido p;
+
         @Override
         protected Boolean doInBackground(mCabeceraPedido... mCabeceraPedidos) {
-
-         //   a=dbHelper.ObtenerPermiso(Constantes.ProcesosPantalla.RecuperarPedidoReserva);
-
-            b= controladorVentas.GetEstadoPedido(mCabeceraPedidos[0].getIdCabecera());
-            p=mCabeceraPedidos[0];
-            return b;
+            p = mCabeceraPedidos[0];
+            return controladorVentas.GetEstadoPedido(p.getIdCabecera());
         }
 
         @Override
         protected void onPostExecute(Boolean aBoolean) {
             super.onPostExecute(aBoolean);
-            recuperando=false;
+            recuperando = false;
+            if (dialog != null && dialog.isShowing()) {
                 dialog.dismiss();
-                if (aBoolean) {
-                    i.putExtra("RESULTADOID", p.getIdCabecera());
-
-                    setResult(RESULT_OK, i);
-                    finish();
-                } else {
-                    DialogPedidoNoDisponible();
-                    new DownloadListPedidos().execute(idCliente, fechaInicio, fechaFinal);
-
-                }
-
+            }
+            if (aBoolean != null && aBoolean) {
+                i.putExtra("RESULTADOID", p.getIdCabecera());
+                setResult(RESULT_OK, i);
+                finish();
+            } else {
+                DialogPedidoNoDisponible();
+                ejecutarDescargaPedidos();
+            }
         }
-    }
-    @Override
-    public void ActualizarListaPedidos() {
-
-        DownloadListPedidos d=new DownloadListPedidos();
-       d.execute(idCliente, fechaInicio, fechaFinal);
     }
 
     public void DialogPedidoNoDisponible() {
@@ -406,7 +403,6 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
 
     private class DownloadListPedidos extends AsyncTask<Integer, Void, List<mCabeceraPedido>> {
 
-
         @Override
         protected void onPreExecute() {
             super.onPreExecute();
@@ -417,21 +413,31 @@ public class PedidosEnReserva extends ActivityParent implements View.OnClickList
 
         @Override
         protected List<mCabeceraPedido> doInBackground(Integer... integers) {
-
+            if (isCancelled()) return new ArrayList<>();
+            String tipoCod = "";
+            if (spnTipos != null && spnTipos.getSelectedItemPosition() >= 0 && tiposPedido != null && tiposPedido.getList() != null && tiposPedido.getList().size() > spnTipos.getSelectedItemPosition()) {
+                tipoCod = tiposPedido.getList().get(spnTipos.getSelectedItemPosition()).getCod();
+            }
             return controladorVentas.getListaPedidosReserva(integers[0], integers[1],
-                    integers[2],tiposPedido.getList().get(spnTipos.getSelectedItemPosition()).getCod(),nroPedido);
+                    integers[2], tipoCod, nroPedido);
         }
-
 
         @Override
         protected void onPostExecute(List<mCabeceraPedido> mCabeceraPedidos) {
-
             super.onPostExecute(mCabeceraPedidos);
-
-            rvAdapterPedidos.AddElement(mCabeceraPedidos);
+            if (isCancelled()) return;
+            if (mCabeceraPedidos != null) {
+                rvAdapterPedidos.AddElement(mCabeceraPedidos);
+            }
             pb1.setVisibility(View.GONE);
             swipePedidos.setRefreshing(false);
+        }
 
+        @Override
+        protected void onCancelled(List<mCabeceraPedido> mCabeceraPedidos) {
+            super.onCancelled(mCabeceraPedidos);
+            pb1.setVisibility(View.GONE);
+            swipePedidos.setRefreshing(false);
         }
     }
 }

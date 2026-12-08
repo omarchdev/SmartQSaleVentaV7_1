@@ -73,7 +73,23 @@ public class ControladorVentas {
     }
 
     public mCabeceraPedido getCabeceraUltimoPedido(int id) {
-        return bdConnectionSql.getCabeceraPedidoPorId(id);
+        mCabeceraPedido cabecera = null;
+        try {
+            cabecera = bdConnectionSql.getCabeceraPedidoPorId(id);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        if (cabecera == null) {
+            try {
+                Pedido p = ObtenerPedidoId(id, false);
+                if (p != null && p.getCabeceraPedido() != null && p.getCabeceraPedido().getIdCabecera() != 0) {
+                    cabecera = p.getCabeceraPedido();
+                }
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+        }
+        return cabecera;
     }
 
     public EntregaPedidoInfo GetEntregaPedidoInfo(int idPedido) {
@@ -196,19 +212,26 @@ public class ControladorVentas {
 
     public List<ProductoEnVenta> getDetallePedidoId(int id) {
         try {
-            List<ProductoEnVenta> list = iPedidoRespository.GetDetallePedidoId(codeCia, TIPO_CONSULTA, id).execute().body();
-            for(int i=0;i<list.size();i++){
-                list.get(i).ConvierteFechaJSON();
-
+            Response<List<ProductoEnVenta>> response = iPedidoRespository.GetDetallePedidoId(codeCia, TIPO_CONSULTA, id).execute();
+            if (response.isSuccessful() && response.body() != null) {
+                List<ProductoEnVenta> list = response.body();
+                for (int i = 0; i < list.size(); i++) {
+                    list.get(i).ConvierteFechaJSON();
+                }
+                return list;
             }
-            return list;
-
-
-        } catch (IOException e) {
+        } catch (Exception e) {
             e.printStackTrace();
-            return new ArrayList();
         }
-//        return bdConnectionSql.ObtenerDetallePedidoPorId(id);
+        try {
+            List<ProductoEnVenta> list = bdConnectionSql.ObtenerDetallePedidoPorId(id);
+            if (list != null) {
+                return list;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return new ArrayList<>();
     }
 
     /*  public int CambiarEstadoPedido(int idCabeceraPedido, String identificador, String observacion, String identificador2, String fechaEntrega) {
@@ -236,8 +259,7 @@ public class ControladorVentas {
 
     }
 
-    //PRUEBA API
-    public void CambioPedidoActualPorReservado(int idPedidoActual, int idPedidoRecuperar) {
+    public boolean CambioPedidoActualPorReservado(int idPedidoActual, int idPedidoRecuperar) {
         PedidoCambioEstado pedidoCambioEstado = new PedidoCambioEstado(idPedidoActual, idPedidoRecuperar);
 
         SolicitudEnvio<PedidoCambioEstado> solicitudEnvio = new SolicitudEnvio<>(codeCia,
@@ -245,25 +267,24 @@ public class ControladorVentas {
                 Constantes.Terminal.idTerminal,
                 Constantes.Usuario.idUsuario);
 
-        Gson gson = new Gson();
-        String JSONS = gson.toJson(solicitudEnvio);
-
-        int code = 0;
+        boolean exito = false;
         try {
             Response<Boolean> response = iPedidoRespository.CambioPedidoActualPorReservado(solicitudEnvio).execute();
-            if (response.code() == 200) {
-
-            } else {
-
+            if (response.isSuccessful() && Boolean.TRUE.equals(response.body())) {
+                exito = true;
             }
-
-        } catch (IOException e) {
-            code = 0;
-        } catch (Exception ex) {
-            code = 0;
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-        //   bdConnectionSql.CambioPedidoActualPorReservado( idPedidoActual,idPedidoRecuperar);
-
+        if (!exito) {
+            try {
+                bdConnectionSql.CambioPedidoActualPorReservado(idPedidoActual, idPedidoRecuperar);
+                exito = true;
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+        }
+        return exito;
     }
     @Deprecated
     public int CambiarEstadoPedidoTemporal(int idCabeceraPedido) {

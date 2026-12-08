@@ -48,6 +48,8 @@ public class mCustomer {
     private String CReferencia;
     @SerializedName("ciudadLocalidad")
     private String CiudadLocalidad;
+    @SerializedName("cCodigo_adicional1")
+    private String cCodigoAdicional1;
 
 
     public String getCReferencia() {
@@ -282,6 +284,14 @@ public class mCustomer {
 
     public void setTipoCliente(int tipoCliente) {
         TipoCliente = tipoCliente;
+    }
+
+    public String getcCodigoAdicional1() {
+        return cCodigoAdicional1;
+    }
+
+    public void setcCodigoAdicional1(String cCodigoAdicional1) {
+        this.cCodigoAdicional1 = cCodigoAdicional1;
     }
 
     @Override

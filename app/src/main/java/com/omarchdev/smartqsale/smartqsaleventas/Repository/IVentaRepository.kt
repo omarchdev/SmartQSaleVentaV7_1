@@ -100,4 +100,7 @@ interface IVentaRepository {
         @Query("idTienda") idTienda: Int,
         @Query("idCompany") idCompany: Int
     ): Call<List<MensajeError>>
+
+    @POST("api/venta/VerificarClaveAnularVenta")
+    fun VerificarClaveAnularVenta(@Body solicitudEnvio: SolicitudEnvio<String>): Call<ResultProcces>
 }
