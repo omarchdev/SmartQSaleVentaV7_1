@@ -1,8 +1,12 @@
 package com.omarchdev.smartqsale.smartqsaleventas.Model
 
+import com.google.gson.annotations.SerializedName
+
 class TimeHour {
 
+    @SerializedName("hour")
     var hour:Int=0
+    @SerializedName("minute")
     var minute:Int=0
     var HoraFormateada:String="00:00"
         get(){
@@ -32,3 +36,10 @@ class TimeHour {
             return ""
         }
 }
+
+class IntervaloHorasEntrega(
+    @SerializedName("horaInicio")
+    var horaInicio: TimeHour = TimeHour(),
+    @SerializedName("horaFinal")
+    var horaFinal: TimeHour = TimeHour()
+)

@@ -6,7 +6,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mVendedor;
@@ -27,7 +26,6 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class AsyncVendedores {
 
-    BdConnectionSql bdConnectionSql=BdConnectionSql.getSinglentonInstance();
     Context context;
     ControladorProcesoCargar controladorProcesoCargar;
     ListenerVendedores listenerVendedores;
@@ -122,8 +120,12 @@ public class AsyncVendedores {
 
         @Override
         protected List<mVendedor> doInBackground(Void... voids) {
-
-            return bdConnectionSql.getVendedor(0, "", Constantes.ParametrosVendedor.TodosVendedores);
+            try {
+                return iVendedorRepository.GetVendedores("", codeCia, TIPO_CONSULTA).execute().body();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override

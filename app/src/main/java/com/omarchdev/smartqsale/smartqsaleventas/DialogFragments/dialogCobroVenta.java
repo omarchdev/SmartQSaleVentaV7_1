@@ -43,7 +43,6 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.google.gson.Gson;
 import com.omarchdev.smartqsale.smartqsaleventas.AsyncTask.AsyncPedido;
 import com.omarchdev.smartqsale.smartqsaleventas.AsyncTask.AsyncProcesoVenta;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.TiposAtencion;
 import com.omarchdev.smartqsale.smartqsaleventas.Control.NumberTextWatcher;
@@ -288,14 +287,18 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
 
             TipoDocList.clear();
             try {
-                for (mDocPago it : Constantes.TiposDocPago.listaTipoDocPago) {
-                    TipoDocList.add(it.getCDescripcion());
+                if (Constantes.TiposDocPago.listaTipoDocPago != null) {
+                    for (mDocPago it : Constantes.TiposDocPago.listaTipoDocPago) {
+                        TipoDocList.add(it.getCDescripcion());
+                    }
                 }
             } catch (Exception e) {
                 e.toString();
             }
             adTipoDoc.notifyDataSetChanged();
-            spnTipoDocPago.setSelection(0);
+            if (!TipoDocList.isEmpty()) {
+                spnTipoDocPago.setSelection(0);
+            }
             VerificarUsoFacturaElectronica();
             btnFinalizarVenta.setOnClickListener(this);
 
@@ -309,17 +312,19 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
             this.swPromocion.setChecked(false);
             this.swPromocion.setText("PROMOCION: DESACTIVADO");
             this.listRadioTiposAtencion = new ArrayList();
-            for (int i = 0; i < TiposAtencion.lista.size(); i++) {
-                RadioButton r = new RadioButton(getActivity());
-                r.setText(TiposAtencion.lista.get(i).getDescripcion());
-                this.listRadioTiposAtencion.add(r);
-                LayoutParams a = new LayoutParams(-2, -2);
-                a.setMargins(16, 0, 16, 0);
-                r.setLayoutParams(a);
-                r.setId(TiposAtencion.lista.get(i).getIdTipoAtencion());
-                this.rgAtencion.addView(r);
-                if (i == 0) {
-                    r.setChecked(true);
+            if (TiposAtencion.lista != null) {
+                for (int i = 0; i < TiposAtencion.lista.size(); i++) {
+                    RadioButton r = new RadioButton(getActivity());
+                    r.setText(TiposAtencion.lista.get(i).getDescripcion());
+                    this.listRadioTiposAtencion.add(r);
+                    LayoutParams a = new LayoutParams(-2, -2);
+                    a.setMargins(16, 0, 16, 0);
+                    r.setLayoutParams(a);
+                    r.setId(TiposAtencion.lista.get(i).getIdTipoAtencion());
+                    this.rgAtencion.addView(r);
+                    if (i == 0) {
+                        r.setChecked(true);
+                    }
                 }
             }
 
@@ -338,19 +343,16 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
                 }
             });
             this.cbPagoTotal.setChecked(Constantes.ConfigTienda.pagoUnico);
-            this.cbPagoTotal.setChecked(Constantes.ConfigTienda.pagoUnico);
-            this.cbPagoTotal.setChecked(Constantes.ConfigTienda.pagoUnico);
-            if (!this.cliente.getControl1().trim().isEmpty()) {
-                this.rgAtencion.check(TiposAtencion.lista.get(1).getIdTipoAtencion());
-            }
             if (!Constantes.ConfigTienda.bUsaTipoAtencion) {
                 this.rgAtencion.setVisibility(View.GONE);
                 this.txtTituloAtencion.setVisibility(View.GONE);
             }
-            if (!this.cliente.getControl1().trim().isEmpty()) {
+            if (this.cliente != null && this.cliente.getControl1() != null
+                    && !this.cliente.getControl1().trim().isEmpty()
+                    && TiposAtencion.lista != null && TiposAtencion.lista.size() > 1) {
                 this.rgAtencion.check(TiposAtencion.lista.get(1).getIdTipoAtencion());
             }
-            edtObservacion.getEditText().setText(observacion);
+            edtObservacion.getEditText().setText(observacion != null ? observacion : "");
 
             new DownloadList().execute();
         } catch (Exception e) {
@@ -497,12 +499,14 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
         if (Constantes.ConfigTienda.bUsa_Facturacion == true) {
             spnTipoDocPago.setEnabled(true);
 
-            for (int i = 0; i < Constantes.TiposDocPago.listaTipoDocPago.size(); i++) {
+            if (Constantes.TiposDocPago.listaTipoDocPago != null) {
+                for (int i = 0; i < Constantes.TiposDocPago.listaTipoDocPago.size(); i++) {
 
-                if (Constantes.ConfigTienda.idDocumentoPagoDefecto == Constantes.TiposDocPago.listaTipoDocPago.get(i).getIdDoc()) {
-                    spnTipoDocPago.setSelection(i);
+                    if (Constantes.ConfigTienda.idDocumentoPagoDefecto == Constantes.TiposDocPago.listaTipoDocPago.get(i).getIdDoc()) {
+                        spnTipoDocPago.setSelection(i);
+                    }
+
                 }
-
             }
         } else if (Constantes.ConfigTienda.bUsa_Facturacion == false) {
             spnTipoDocPago.setEnabled(false);
@@ -885,17 +889,20 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
                     pagoVentaTemp,
                     Constantes.Terminal.idTerminal,
                     Constantes.Usuario.idUsuario);
-            ProcessResult<Boolean> result;
+            ProcessResult<Boolean> result = null;
             try {
                 result = iPedidoRespository.GuardarPagoTemporal(sol).execute().body();
             } catch (IOException e) {
+                result = null;
+            }
+            if (result == null) {
                 result = new ProcessResult<>();
                 result.setData(false);
                 result.setCodeResult(0);
             }
             RetornoPagoTemporal retorno = new RetornoPagoTemporal();
             retorno.setRespuesta((byte) result.getCodeResult());
-            retorno.setEsEfectivo(result.getData());
+            retorno.setEsEfectivo(Boolean.TRUE.equals(result.getData()));
             return retorno;
         }
 
@@ -922,7 +929,17 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
 
     public class GetPromocion extends AsyncTask<Void, Void, Promocion> {
         protected Promocion doInBackground(Void... voids) {
-            return BdConnectionSql.getSinglentonInstance().EstadoPromocionPedido();
+            try {
+                Promocion p = iPedidoRespository.EstadoPromocionPedido(codeCia, Constantes.BASECONN.TIPO_CONSULTA).execute().body();
+                if (p != null) {
+                    return p;
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            Promocion fallback = new Promocion();
+            fallback.setIdPromocion(-99);
+            return fallback;
         }
 
         protected void onPostExecute(Promocion promocion) {
@@ -1010,17 +1027,20 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
                     "2",
                     pagoVentaTemp, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
             variable = new Gson().toJson(sol);
-            ProcessResult<Boolean> result;
+            ProcessResult<Boolean> result = null;
             try {
                 result = iPedidoRespository.GuardarPagoTemporal(sol).execute().body();
             } catch (IOException e) {
+                result = null;
+            }
+            if (result == null) {
                 result = new ProcessResult<>();
                 result.setData(false);
                 result.setCodeResult(0);
             }
             RetornoPagoTemporal retorno = new RetornoPagoTemporal();
             retorno.setRespuesta((byte) result.getCodeResult());
-            retorno.setEsEfectivo(result.getData());
+            retorno.setEsEfectivo(Boolean.TRUE.equals(result.getData()));
             return retorno;
             //      return bdConnectionSql.GuardarPagoTemporal(idCabeceraPedido, mPagosEnVentas[0]);
         }
@@ -1047,7 +1067,7 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
 
         @Override
         protected List<mPagosEnVenta> doInBackground(Void... voids) {
-            if (listMedioPago.size() == 0 || listMedioPago == null) {
+            if (listMedioPago == null || listMedioPago.isEmpty()) {
 
 
                 listMedioPago = new ControladorMediosPago().GetMediosPago();
@@ -1067,7 +1087,9 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
             super.onPostExecute(mMedioPagos);
 
 
-            rvGridMPagos.AddElement(listMedioPago);
+            if (listMedioPago != null) {
+                rvGridMPagos.AddElement(listMedioPago);
+            }
             if (mMedioPagos != null) {
                 rvAdapterPagosEnVenta.AgregarMetodoPagoTemporal(mMedioPagos);
             }

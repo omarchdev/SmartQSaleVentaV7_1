@@ -3,7 +3,6 @@ package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
@@ -11,6 +10,7 @@ import com.omarchdev.smartqsale.smartqsaleventas.Controlador.*
 import com.omarchdev.smartqsale.smartqsaleventas.Model.*
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPagoRepository
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IProductoRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -34,6 +34,7 @@ class AsyncPedido(context: Context) {
         .addConverterFactory(GsonConverterFactory.create()).build()
     var iPedidoRespository = retro.create(IPedidoRespository::class.java)
     var iPagoRepository=retro.create(IPagoRepository::class.java)
+    var iProductoRepository=retro.create(IProductoRepository::class.java)
 
     interface PedidoReserva {
         fun ExitoReservar()
@@ -107,7 +108,11 @@ class AsyncPedido(context: Context) {
     fun GetTiempoAsync(timeResult: TimeResult) {
 
          GlobalScope.launch  {
-            val t = BdConnectionSql.getSinglentonInstance().ObtenerHoraActual()
+            val t = try {
+                iPedidoRespository.ObtenerHoraActual().execute().body() ?: Tiempo()
+            } catch (e: Exception) {
+                Tiempo()
+            }
            launch(Dispatchers.Main){
                 timeResult.TimeResultOk(t.fecha + " " + t.hora)
             }
@@ -124,7 +129,11 @@ class AsyncPedido(context: Context) {
 
 
          GlobalScope.launch  {
-            BdConnectionSql.getSinglentonInstance().GeneraPromocion(idPedido, nroPlaca);
+            try {
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, GeneraPromocionRequest(idPedido, nroPlaca))
+                iPedidoRespository.GeneraPromocion(sol).execute().body()
+            } catch (e: Exception) {
+            }
            launch(Dispatchers.Main){
                 resultGeneraPedido.pedidoGenerado()
 
@@ -428,20 +437,30 @@ class AsyncPedido(context: Context) {
     }
 
     fun AnulacionPedidoAreasProduccion(idCabeceraPedido: Int, cabeceraPedido: mCabeceraPedido) {
-        var li =
-            BdConnectionSql.getSinglentonInstance().ObtenerIdentificadorPedido(idCabeceraPedido)
-        cabeceraPedido.numPedido = li.get(0)
-        cabeceraPedido.fechaReserva = li.get(1)
-        cabeceraPedido.denominacionCliente = li.get(2)
-        cabeceraPedido.nombreVendedor = li.get(3)
-        cabeceraPedido.identificadorPedido = li.get(4)
-        cabeceraPedido.observacion = li.get(5)
+        val li = try {
+            iPedidoRespository.ObtenerIdentificadorPedido(codeCia, TIPO_CONSULTA, idCabeceraPedido).execute().body()
+                ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (li.size >= 6) {
+            cabeceraPedido.numPedido = li[0]
+            cabeceraPedido.fechaReserva = li[1]
+            cabeceraPedido.denominacionCliente = li[2]
+            cabeceraPedido.nombreVendedor = li[3]
+            cabeceraPedido.identificadorPedido = li[4]
+            cabeceraPedido.observacion = li[5]
+        }
 
         if (!cabeceraPedido.numPedido.equals("")) {
 
-            var listaP = BdConnectionSql.getSinglentonInstance()
-                .ObtenerAreasImpresionProductosPedidoAnulacion(idCabeceraPedido)
-            if (listaP.size > 0) {
+            val listaP = try {
+                iPedidoRespository.ObtenerAreasImpresionProductosPedidoAnulacion(codeCia, TIPO_CONSULTA, idCabeceraPedido).execute().body()
+                    ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            if (listaP.isNotEmpty()) {
 
                 var ca = TextoCabeceraPedidoAnulacion(cabeceraPedido)
                 var listado = obtenerTextoPedidos(ArrayList(listaP))
@@ -523,17 +542,23 @@ class AsyncPedido(context: Context) {
     ) {
 
          GlobalScope.launch  {
-            var r = BdConnectionSql.getSinglentonInstance()
-                .AgregarProductoCodigoBarra(
+            val p = try {
+                iProductoRepository.BuscarProductoCodigoBarra(
+                    codeCia,
+                    TIPO_CONSULTA,
                     barCode,
                     idCabeceraPedido,
-                    idDetallePedido, idProducto, MetodoGuardar
-                )
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+                ).execute().body()
+            } catch (e: Exception) {
+                null
+            }
            launch(Dispatchers.Main){
-                if (r.codeRespuesta == 100) {
-                    resultadoBusquedaProductoCodigoBarra?.ExisteProducto(r.productoEnVenta)
-                } else if (r.codeRespuesta == 99) {
-                    resultadoBusquedaProductoCodigoBarra?.ErrorBusquedaProducto(r.mensaje)
+                if (p != null && p.idProducto != 0) {
+                    resultadoBusquedaProductoCodigoBarra?.ExisteProducto(p)
+                } else {
+                    resultadoBusquedaProductoCodigoBarra?.ErrorBusquedaProducto("No se encontró el producto")
                 }
             }
         }
@@ -734,8 +759,24 @@ class AsyncPedido(context: Context) {
     fun ActualizaPedidoProductoUnico(pedido: Pedido, iUpdateInfo: IUpdateInfo) {
 
          GlobalScope.launch  {
-            val result =
-                BdConnectionSql.getSinglentonInstance().ActualizarPedidoProductoUnico(pedido)
+            val result = try {
+                val item = pedido.listProducto[0]
+                val req = ActualizarPedidoProductoUnicoRequest(
+                    pedido.cabeceraPedido.zonaServicio.idZona,
+                    pedido.cabeceraPedido.zonaServicio.descripcion ?: "",
+                    item.tiempoInicio.getTimeStringFormatSql(),
+                    item.tiempoFinal.getTimeStringFormatSql(),
+                    pedido.cabeceraPedido.observacion ?: "",
+                    pedido.cabeceraPedido.idCabecera,
+                    item.idDetallePedido,
+                    item.idProducto
+                )
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, req)
+                iPedidoRespository.ActualizarPedidoProductoUnico(sol).execute().body()
+                    ?: ResultProcces(99, "Error de conexión")
+            } catch (e: Exception) {
+                ResultProcces(99, e.toString())
+            }
            launch(Dispatchers.Main){
 
                 if (result.codeResult == 200) {

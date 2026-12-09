@@ -3,9 +3,12 @@ package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ILoginRepository
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.VersionDto
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import java.io.File
 import kotlin.TypeCastException
 import android.app.DownloadManager
@@ -36,6 +39,12 @@ class AsyncVersion(context: Context){
     private var versionCode=0
     private var versionName=""
     private var packageName=""
+    private val loginRepo = Retrofit.Builder()
+        .baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .client(Constantes.ConfiRetrofitTimeOut.okHttpClient)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(ILoginRepository::class.java)
     val controladorProcesoCargar=ControladorProcesoCargar(context)
     interface VerificarVersion{
 
@@ -52,7 +61,12 @@ class AsyncVersion(context: Context){
        this.packageName=packageName
 
          GlobalScope.launch  {
-            var respuestaVersion=BdConnectionSql.getSinglentonInstance().VerificarVersion(versionName,versionCode,packageName)
+            val respuestaVersion = try {
+                loginRepo.VerificarVersion(versionName, versionCode, packageName).execute().body() ?: 99L
+            } catch (e: Exception) {
+                e.printStackTrace()
+                98L
+            }
            launch(Dispatchers.Main){
                 when(respuestaVersion) {
                   Constantes.EstadoApp.actualizado->versionListener?.VersionActualizada()
@@ -70,7 +84,12 @@ class AsyncVersion(context: Context){
 
         controladorProcesoCargar?.IniciarDialogCarga("Descargando la actualizacion")
          GlobalScope.launch  {
-            var url=BdConnectionSql.getSinglentonInstance().URL_New_Version(packageName)
+            val url = try {
+                loginRepo.ObtenerUrlDescarga(packageName).execute().body() ?: VersionDto()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                VersionDto()
+            }
            launch(Dispatchers.Main){
                 if(url.link.isNotEmpty()){
             //        var controlArchivoTxt=ControlArchivoTxt()
@@ -87,7 +106,12 @@ class AsyncVersion(context: Context){
         var intent:Intent?=null
         controladorProcesoCargar.IniciarDialogCarga("Buscando Actualizaciones")
          GlobalScope.launch  {
-            var conexion=BdConnectionSql.getSinglentonInstance().getHttpNewVersion(packageName,versionName,versionCode)
+            val conexion = try {
+                loginRepo.GetHttpNewVersion(packageName, versionName, versionCode).execute().body() ?: "E.C."
+            } catch (e: Exception) {
+                e.printStackTrace()
+                "N.I."
+            }
             if(conexion.trim().equals("N.A.")){
                 permitir=false
             }else if(conexion.trim().equals("N.O.")) {

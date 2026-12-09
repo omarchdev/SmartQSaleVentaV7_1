@@ -5,12 +5,23 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
+import com.omarchdev.smartqsale.smartqsaleventas.Model.AccionFlujoPedidoRequest
 import com.omarchdev.smartqsale.smartqsaleventas.Model.FlujoEntregaEnPedido
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class ActModEstadoEntregaEnPedidoViewModel(codePedido:Int) : ViewModel() {
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iPedidoRepository = retro.create(IPedidoRespository::class.java)
     private val codePedido=codePedido
     private val idPedido=codePedido
     private val showDialog=MutableLiveData<HashMap<String,Any>>(HashMap())
@@ -47,11 +58,16 @@ class ActModEstadoEntregaEnPedidoViewModel(codePedido:Int) : ViewModel() {
                 postValue(true)
             }
             GlobalScope.launch {
-                val fecha=BdConnectionSql.getSinglentonInstance().FechaServer()
-                BdConnectionSql.getSinglentonInstance().GuardaAccionFlujoPedido(1,idEstadoEntrega,fecha,idPedido,mensaje,marcado)
-                mostrarCarga.apply {
-                    postValue(false)
-              //      GetEstadoFlujoPedido(codePedido)
+                try {
+                    val sol = SolicitudEnvio(
+                        codeCia,
+                        TIPO_CONSULTA,
+                        AccionFlujoPedidoRequest(1, idEstadoEntrega, idPedido, mensaje, marcado)
+                    )
+                    iPedidoRepository.GuardaAccionFlujoPedido(sol).execute().body()
+                } catch (e: Exception) {
+                } finally {
+                    mostrarCarga.postValue(false)
                 }
 
             }
@@ -71,11 +87,15 @@ class ActModEstadoEntregaEnPedidoViewModel(codePedido:Int) : ViewModel() {
     fun GetEstadoFlujoPedido(codePedido:Int){
 
         GlobalScope.launch {
-            //Conexion directa a base de datos
-            val res= BdConnectionSql.getSinglentonInstance().GetEstadoFlujoPedido(codePedido)
             val flujo=FlujoEntregaEnPedido()
+            try {
+                val res = iPedidoRepository.GetEstadoFlujoPedido(codeCia, TIPO_CONSULTA, codePedido).execute().body()
+                if (res != null) {
+                    flujo.listEstadoEntregaPedido.addAll(res)
+                }
+            } catch (e: Exception) {
+            }
             Log.i("carga","carga")
-            flujo.listEstadoEntregaPedido.addAll(res)
             flujoPedido.apply {
                 postValue(flujo)
             }

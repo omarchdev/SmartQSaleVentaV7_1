@@ -5,10 +5,15 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.ConfigTienda.iTiempoLecturaPedido
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.ParamNameMap.*
 import com.omarchdev.smartqsale.smartqsaleventas.Controles.Notification
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import java.util.*
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -80,8 +85,30 @@ class TaskNotificationPedido(context: Context,activity: Activity?=null) {
     }
 
     fun getPedidosNuevos():Result<HashMap<String, Any>>{
-       var r: HashMap<String, Any> ?= BdConnectionSql.getSinglentonInstance().GetPedidosNotificacion()
-
-        return Result.Success(r!!)
+        val r = HashMap<String, Any>()
+        try {
+            val codeCia = GetJsonCiaTiendaBase64x3()
+            val retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+                .addConverterFactory(GsonConverterFactory.create()).build()
+            val repo = retro.create(IPedidoRespository::class.java)
+            val res = repo.GetPedidosNotificacion(codeCia, TIPO_CONSULTA).execute().body()
+            if (res != null) {
+                r[MESSAGE_NOT] = res.mensajeNotificacion
+                r[NRO_PEDIDOS] = res.nroPedidosNuevo
+                r[TIENE_PEDIDO] = res.tienePedidosNuevos
+                r[ID_PEDIDO] = res.idPedidoUnico
+            } else {
+                r[MESSAGE_NOT] = ""
+                r[NRO_PEDIDOS] = 0
+                r[TIENE_PEDIDO] = false
+                r[ID_PEDIDO] = 0
+            }
+        } catch (ex: Exception) {
+            r[MESSAGE_NOT] = ""
+            r[NRO_PEDIDOS] = 0
+            r[TIENE_PEDIDO] = false
+            r[ID_PEDIDO] = 0
+        }
+        return Result.Success(r)
     }
 }

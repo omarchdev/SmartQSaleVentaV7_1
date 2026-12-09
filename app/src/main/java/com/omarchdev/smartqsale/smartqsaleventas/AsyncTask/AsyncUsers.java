@@ -3,12 +3,23 @@ package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask;
 import android.content.Context;
 import android.os.AsyncTask;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar;
+import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.DbHelper;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mRol;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.mTienda;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mUsuario;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.CredencialUsuarioDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ILoginRepository;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ILoginRepositoryKt;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IUsuarioRepository;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.LogPinLegacyRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.LogPinLegacyResponseDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.NuevoUsuarioRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.PermisoProcesoDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.RetornoUsuarioDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.TiendaSimpleDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ValidarUsuarioResponseDto;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,7 +40,6 @@ import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
 public class AsyncUsers  {
 
     UserLoguinTask userLoguinTask;
-    BdConnectionSql bdConnectionSql=BdConnectionSql.getSinglentonInstance();
     ListenerVerificarResultadoLogin listenerVerificarResultadoLogin;
     ListenerVerificarResultadoPinLog listenerVerificarResultadoPinLog;
     AccesoPinUsuario accesoPinUsuario;
@@ -47,12 +57,12 @@ public class AsyncUsers  {
     Retrofit retro = new Retrofit.Builder().baseUrl(BASE_URL_API).client(Constantes.ConfiRetrofitTimeOut.okHttpClient)
             .addConverterFactory(GsonConverterFactory.create()).build();
     IUsuarioRepository iUsuarioRepository = retro.create(IUsuarioRepository.class);
+    ILoginRepository iLoginRepository = retro.create(ILoginRepository.class);
     final String codeCia = GetJsonCiaTiendaBase64x3();
 
     public void setContext(Context context){
         if(context!=null) {
             this.context = context;
-            bdConnectionSql.setContext(context);
             controladorProcesoCargar = new ControladorProcesoCargar(context);
         }
     }
@@ -119,7 +129,42 @@ public class AsyncUsers  {
 
         @Override
         protected Byte doInBackground(String... strings) {
-            return bdConnectionSql.loginPinUser(strings[0],strings[1],strings[2],strings[3],strings[4]);
+            try {
+                LogPinLegacyRequestDto req = new LogPinLegacyRequestDto(
+                        Constantes.Empresa.idEmpresa,
+                        strings[0] != null ? strings[0] : "",
+                        strings[1] != null ? strings[1] : "",
+                        strings[2] != null ? strings[2] : "",
+                        strings[3] != null ? strings[3] : "",
+                        strings[4] != null ? strings[4] : "");
+                LogPinLegacyResponseDto res = iLoginRepository.LoginPinLegacy(req).execute().body();
+                if (res == null) return 99;
+                if (res.getResultado() == 100 || res.getResultado() == 101) {
+                    Constantes.Usuario.idUsuario = res.getIdUsuario();
+                    Constantes.Empresa.nombrePropietario = res.getNombrePropietario();
+                    Constantes.Usuario.esAdministrador = res.getEsAdministrador();
+                    if (context != null && res.getPermisos() != null) {
+                        DbHelper helper = new DbHelper(context);
+                        helper.DeleteAccesoRolAcceso();
+                        for (PermisoProcesoDto perm : res.getPermisos()) {
+                            helper.InsertRolAcceso(perm.getIdProceso(), perm.getAcceso());
+                        }
+                    }
+                    if (!res.getEsAdministrador()) {
+                        Constantes.Tienda.idTienda = res.getIdTienda();
+                        Constantes.Tienda.nombreTienda = res.getNombreTienda();
+                        Constantes.Tienda.esPrincipal = res.getEsPrincipal();
+                        Constantes.TokenFactura.rutaApi = res.getRutaApi();
+                        Constantes.TokenFactura.tokenEnvio = res.getTokenEnvio();
+                        Constantes.TokenFactura.tokenP2 = res.getTokenP2();
+                        ILoginRepositoryKt.applyConfigEmpresaToConstantes(res.getConfigEmpresa());
+                    }
+                }
+                return res.getResultado();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 98;
+            }
         }
 
         @Override
@@ -216,9 +261,34 @@ public class AsyncUsers  {
 
         @Override
         protected Byte doInBackground(Void... voids) {
-            respuesta= bdConnectionSql.ValidarUsuarioConnection(usuario,password);
-
-            return respuesta;
+            try {
+                ValidarUsuarioResponseDto res = iLoginRepository.ValidarUsuarioConnection(
+                        new CredencialUsuarioDto(
+                                usuario != null ? usuario : "",
+                                password != null ? password : "")).execute().body();
+                if (res == null) return 99;
+                respuesta = res.getRespuesta();
+                if (respuesta == Constantes.EstadosAppLoguin.EstadoD || respuesta == Constantes.EstadosAppLoguin.EstadoL) {
+                    Constantes.Empresa.idEmpresa = res.getIdCompany();
+                    Constantes.Licencia.idLicencia = res.getIdLicencia();
+                    Constantes.Empresa.nombreTienda = res.getNombreTienda();
+                    Constantes.Empresa.NumRuc = res.getNumRuc();
+                    Constantes.Empresa.Razon_Social = res.getRazonSocial();
+                    Constantes.Empresa.cDireccion = res.getDireccion();
+                    List<mTienda> tiendas = new ArrayList<>();
+                    for (TiendaSimpleDto t : res.getTiendas()) {
+                        mTienda mt = new mTienda();
+                        mt.setIdTienda(t.getIdTienda());
+                        mt.setNombreTienda(t.getNombreTienda());
+                        tiendas.add(mt);
+                    }
+                    Constantes.Tiendas.tiendaList = tiendas;
+                }
+                return respuesta;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 98;
+            }
         }
 
         @Override
@@ -279,9 +349,24 @@ public class AsyncUsers  {
 
         @Override
         protected List<mRol> doInBackground(Void... voids) {
-            mRolList =bdConnectionSql.ObtenerRoles();
-            for(mRol mRol : mRolList){
-                listaDescripciones.add(mRol.getcDescripcion());
+            try {
+                mRolList = iUsuarioRepository.ObtenerRoles().execute().body();
+                if (mRolList == null || mRolList.isEmpty()) {
+                    mRolList = new ArrayList<>();
+                    mRol err = new mRol();
+                    err.setIdRol(-99);
+                    mRolList.add(err);
+                } else {
+                    for (mRol mRol : mRolList) {
+                        listaDescripciones.add(mRol.getcDescripcion());
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                mRolList = new ArrayList<>();
+                mRol err = new mRol();
+                err.setIdRol(-98);
+                mRolList.add(err);
             }
             return mRolList;
         }
@@ -327,7 +412,7 @@ public class AsyncUsers  {
 
     }
 
-    private class RegistrarNuevoUsuario extends AsyncTask<mUsuario,Void,BdConnectionSql.RetornoUsuario>{
+    private class RegistrarNuevoUsuario extends AsyncTask<mUsuario,Void,RetornoUsuarioDto>{
 
         @Override
         protected void onPreExecute() {
@@ -339,12 +424,27 @@ public class AsyncUsers  {
         }
 
         @Override
-        protected BdConnectionSql.RetornoUsuario doInBackground(mUsuario... mUsuarios) {
-            return bdConnectionSql.IngresarNuevoUsuario(mUsuarios[0]);
+        protected RetornoUsuarioDto doInBackground(mUsuario... mUsuarios) {
+            try {
+                mUsuario u = mUsuarios[0];
+                NuevoUsuarioRequestDto req = new NuevoUsuarioRequestDto(
+                        u.getNombreUsuario() != null ? u.getNombreUsuario() : "",
+                        u.getContrasena() != null ? u.getContrasena() : "",
+                        u.getmRol().getIdRol(),
+                        u.getIdTienda());
+                SolicitudEnvio<NuevoUsuarioRequestDto> sol = new SolicitudEnvio<>(
+                        GetJsonCiaTiendaBase64x3(), TIPO_CONSULTA, req,
+                        Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                RetornoUsuarioDto res = iUsuarioRepository.IngresarNuevoUsuario(sol).execute().body();
+                return res != null ? res : new RetornoUsuarioDto(0, (byte) 99);
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new RetornoUsuarioDto(0, (byte) 98);
+            }
         }
 
         @Override
-        protected void onPostExecute(BdConnectionSql.RetornoUsuario respuesta) {
+        protected void onPostExecute(RetornoUsuarioDto respuesta) {
             super.onPostExecute(respuesta);
             if(context!=null){
                 controladorProcesoCargar.FinalizarDialogCarga();

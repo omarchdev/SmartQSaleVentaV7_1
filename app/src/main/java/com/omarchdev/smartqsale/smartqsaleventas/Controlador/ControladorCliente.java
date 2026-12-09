@@ -1,7 +1,7 @@
 package com.omarchdev.smartqsale.smartqsaleventas.Controlador;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mCustomer;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IClienteRepository;
 
@@ -26,22 +26,30 @@ public class ControladorCliente {
             .addConverterFactory(GsonConverterFactory.create()).build();
     IClienteRepository iClienteRepository= retro.create(IClienteRepository.class);
     public byte InsertarCliente(mCustomer cliente) {
-
-       return  BdConnectionSql.getSinglentonInstance().ClienteInsertEdit(cliente, Constantes.ParametrosCliente.nuevoCliente);
-
-
+        cliente.setiId(0);
+        return EditarClienteId(cliente);
     }
 
 
     public byte EditarClienteId(mCustomer cliente){
-        return BdConnectionSql.getSinglentonInstance().EditarCliente(cliente);
+        try {
+            SolicitudEnvio<mCustomer> sol = new SolicitudEnvio<>(
+                    codeCia,
+                    Constantes.BASECONN.TIPO_CONSULTA,
+                    cliente,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            );
+            Integer res = iClienteRepository.EditaCliente(sol).execute().body();
+            return res != null ? res.byteValue() : (byte) 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0;
+        }
     }
 
     public void EditarCliente(mCustomer cliente) {
-
-        BdConnectionSql.getSinglentonInstance().ClienteInsertEdit(cliente, Constantes.ParametrosCliente.editarCliente);
-
-
+        EditarClienteId(cliente);
     }
 
 

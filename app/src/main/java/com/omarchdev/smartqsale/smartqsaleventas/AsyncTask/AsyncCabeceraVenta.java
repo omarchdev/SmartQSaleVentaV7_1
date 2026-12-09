@@ -9,11 +9,11 @@ import android.content.Context;
 import android.os.AsyncTask;
 
 import com.google.gson.Gson;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.DialogFragments.DialogCargaAsync;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ClientePedido;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.DescuentoSol;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GuardarCabeceraPedidoRequest;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.VendedorSol;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mCustomer;
@@ -28,7 +28,6 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class AsyncCabeceraVenta {
 
 
-    BdConnectionSql bdConnectionSql=BdConnectionSql.getSinglentonInstance();
     ListenerClienteVenta listenerClienteVenta;
     GuardarClienteCabeceraVenta guardarClienteCabeceraVenta;
     DialogCargaAsync dialogCargaAsync;
@@ -198,7 +197,30 @@ public class AsyncCabeceraVenta {
 
         @Override
         protected Byte doInBackground(Void... voids) {
-            return  bdConnectionSql.GuardarCabeceraPedido(id, vendedor, customer);
+            try {
+                GuardarCabeceraPedidoRequest req = new GuardarCabeceraPedidoRequest(
+                        id,
+                        vendedor.getIdVendedor(),
+                        vendedor.getPrimerNombre() != null ? vendedor.getPrimerNombre() : "",
+                        customer.getiId(),
+                        customer.getcName() != null ? customer.getcName() : "",
+                        customer.getIdTipoDocSunat(),
+                        customer.getNumeroRuc() != null ? customer.getNumeroRuc() : "",
+                        customer.getcDireccion() != null ? customer.getcDireccion() : "",
+                        customer.getIdTipoDocumento()
+                );
+                SolicitudEnvio<GuardarCabeceraPedidoRequest> sol = new SolicitudEnvio<>(
+                        codeCia,
+                        TIPO_CONSULTA,
+                        req,
+                        Constantes.Terminal.idTerminal,
+                        Constantes.Usuario.idUsuario
+                );
+                Byte res = iPedidoRespository.GuardarCabeceraPedido(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                return 99;
+            }
         }
 
         @Override

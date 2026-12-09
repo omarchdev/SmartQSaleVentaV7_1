@@ -11,8 +11,11 @@ public class mCustomer {
 
     @SerializedName("code_cliente")
     private int iId;
+    @SerializedName(value = "cName", alternate = {"nombre"})
     private String cName;
+    @SerializedName(value = "cApellidoPaterno", alternate = {"apellido_paterno"})
     private String cApellidoPaterno;
+    @SerializedName(value = "cApellidoMaterno", alternate = {"apellido_materno"})
     private String cApellidoMaterno;
     @SerializedName("cNumberPhone")
     private String cNumberPhone;
@@ -39,6 +42,7 @@ public class mCustomer {
     private mTipoDocumento tipoDocumento;
     @SerializedName("cTipoDocumento")
     private String cTipoDocumento;
+    @SerializedName(value = "Control1", alternate = {"control_cliente"})
     private String Control1;
     private String Control2;
     private  int idTipoDocPagoDefecto;

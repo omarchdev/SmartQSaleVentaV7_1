@@ -1,7 +1,6 @@
 package com.omarchdev.smartqsale.smartqsaleventas.Controlador
 
 import android.util.Log
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -20,7 +19,7 @@ class ConnectionValid {
 
         val map=HashMap<Int,Boolean>()
         val startTime=System.nanoTime()
-        var response=BdConnectionSql.getSinglentonInstance().VerificaConexionBd()
+        val response=200
         val endTime=System.nanoTime()
         val secondsTask=(endTime-startTime)/1000000000
         var isConnect=false

@@ -7,9 +7,10 @@ import static com.omarchdev.smartqsale.smartqsaleventas.Model.CiaTiendaKt.GetJso
 import android.util.Log;
 
 import com.google.gson.Gson;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.EntregaPedidoInfo;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GuardarCabeceraPedidoRequest;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GuardarProductoDetallePedidoRequest;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.EstadoEntregaPedidoEnUso;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.EstadoPagoEnPedido;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.Pedido;
@@ -49,45 +50,47 @@ public class ControladorVentas {
             .addConverterFactory(GsonConverterFactory.create()).build();
     IPedidoRespository iPedidoRespository = retro.create(IPedidoRespository.class);
     IPagoRepository iPagoRepository = retro.create(IPagoRepository.class);
-    BdConnectionSql bdConnectionSql;
 
     public ControladorVentas() {
-        /*
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            Gson gson = new GsonBuilder().registerTypeAdapter(LocalDateTime.class, (JsonDeserializer<LocalDateTime>) (json, type, jsonDeserializationContext) -> {
-                Instant instant = Instant.ofEpochMilli(json.getAsJsonPrimitive().getAsLong());
-                return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
-            }).create();
-            retro = new Retrofit.Builder().baseUrl(BASE_URL_API)
-                    .addConverterFactory(GsonConverterFactory.create(gson)).build();
-        }*/
-        bdConnectionSql = BdConnectionSql.getSinglentonInstance();
     }
 
     public int verificarExistePedido() {
-        return bdConnectionSql.VerificarExistePedido();
+        try {
+            Integer id = iPedidoRespository.VerificarExistePedido(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            ).execute().body();
+            return id != null ? id : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     public Pedido getPedidoUltimoPedido() {
-        return bdConnectionSql.GetUltimoPedido();
+        try {
+            Pedido p = iPedidoRespository.GetUltimoPedido(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            ).execute().body();
+            return p != null ? p : new Pedido();
+        } catch (Exception e) {
+            return new Pedido();
+        }
     }
 
     public mCabeceraPedido getCabeceraUltimoPedido(int id) {
         mCabeceraPedido cabecera = null;
         try {
-            cabecera = bdConnectionSql.getCabeceraPedidoPorId(id);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        if (cabecera == null) {
-            try {
-                Pedido p = ObtenerPedidoId(id, false);
-                if (p != null && p.getCabeceraPedido() != null && p.getCabeceraPedido().getIdCabecera() != 0) {
-                    cabecera = p.getCabeceraPedido();
-                }
-            } catch (Exception ex) {
-                ex.printStackTrace();
+            Pedido p = ObtenerPedidoId(id, false);
+            if (p != null && p.getCabeceraPedido() != null && p.getCabeceraPedido().getIdCabecera() != 0) {
+                cabecera = p.getCabeceraPedido();
             }
+        } catch (Exception ex) {
+            ex.printStackTrace();
         }
         return cabecera;
     }
@@ -223,14 +226,6 @@ public class ControladorVentas {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        try {
-            List<ProductoEnVenta> list = bdConnectionSql.ObtenerDetallePedidoPorId(id);
-            if (list != null) {
-                return list;
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
         return new ArrayList<>();
     }
 
@@ -276,45 +271,90 @@ public class ControladorVentas {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        if (!exito) {
-            try {
-                bdConnectionSql.CambioPedidoActualPorReservado(idPedidoActual, idPedidoRecuperar);
-                exito = true;
-            } catch (Exception ex) {
-                ex.printStackTrace();
-            }
-        }
         return exito;
     }
     @Deprecated
     public int CambiarEstadoPedidoTemporal(int idCabeceraPedido) {
-        return bdConnectionSql.ModificarEstadoPedidoSuspendido(idCabeceraPedido, mCabeceraPedido.EstadoPedido.T.toString());
+        return CambiarEstadoPedidoSuspender(idCabeceraPedido);
     }
     @Deprecated
     public mCabeceraPedido ObtenerNuevoPedido() {
-
-        return bdConnectionSql.GenerarNuevoPedido();
+        mCabeceraPedido c = new mCabeceraPedido();
+        c.setIdCabecera(GenerarNuevoPedido());
+        return c;
     }
 
     @Deprecated
     public int GenerarNuevoPedido() {
-
-        return bdConnectionSql.generarNuevoPedido();
+        try {
+            SolicitudEnvio<Integer> sol = new SolicitudEnvio<>(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    0,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            );
+            Integer id = iPedidoRespository.GenerarNuevoPedido(sol).execute().body();
+            return id != null ? id : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     public int GuardarValorVenta(int id, mCabeceraPedido cabeceraPedido) {
-
-        return bdConnectionSql.GuardarTotalPagoCabeceraPedido(id, cabeceraPedido);
+        return 0;
     }
 
 
     public void GuardarCabeceraPedido(int id, mVendedor vendedor, mCustomer customer) {
-        bdConnectionSql.GuardarCabeceraPedido(id, vendedor, customer);
+        try {
+            GuardarCabeceraPedidoRequest req = new GuardarCabeceraPedidoRequest(
+                    id,
+                    vendedor != null ? vendedor.getIdVendedor() : 0,
+                    vendedor != null && vendedor.getPrimerNombre() != null ? vendedor.getPrimerNombre() : "",
+                    customer != null ? customer.getiId() : 0,
+                    customer != null && customer.getcName() != null ? customer.getcName() : "",
+                    customer != null ? customer.getIdTipoDocSunat() : 0,
+                    customer != null && customer.getNumeroRuc() != null ? customer.getNumeroRuc() : "",
+                    customer != null && customer.getcDireccion() != null ? customer.getcDireccion() : "",
+                    customer != null ? customer.getIdTipoDocumento() : 0
+            );
+            SolicitudEnvio<GuardarCabeceraPedidoRequest> sol = new SolicitudEnvio<>(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    req,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            );
+            iPedidoRespository.GuardarCabeceraPedido(sol).execute();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public void GuardarProductoDetallePedido(int idCabecera, ProductoEnVenta productoEnVenta, char c) {
-
-        bdConnectionSql.GuardarDetallePedido(idCabecera, productoEnVenta, c);
+        try {
+            GuardarProductoDetallePedidoRequest req = new GuardarProductoDetallePedidoRequest(
+                    idCabecera,
+                    productoEnVenta.getItemNum(),
+                    productoEnVenta.getIdProducto(),
+                    productoEnVenta.getProductName() != null ? productoEnVenta.getProductName() : "",
+                    Math.round(productoEnVenta.getCantidad()),
+                    productoEnVenta.getPrecioOriginal(),
+                    productoEnVenta.getPrecioVentaFinal(),
+                    String.valueOf(c)
+            );
+            SolicitudEnvio<GuardarProductoDetallePedidoRequest> sol = new SolicitudEnvio<>(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    req,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            );
+            iPedidoRespository.GuardarProductoDetallePedido(sol).execute();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public void EditarCantidadProducto(int idCabeceraDetella, int idDetallePedido, float cantidad) {

@@ -1,9 +1,9 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN
 import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ListaPrecioVenta
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultProcesoVerificarNombre
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mProduct
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICierreRepository
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IProductoRepository
@@ -18,7 +18,6 @@ class AsyncProductKt {
     var retro = Retrofit.Builder().baseUrl(BASECONN.BASE_URL_API)
         .addConverterFactory(GsonConverterFactory.create()).build()
     var iProductoRepository = retro.create(IProductoRepository::class.java)
-    private val bd=BdConnectionSql.getSinglentonInstance()
 
     interface IVerificarExisteNombre{
         fun NombreEnUso(mensaje:String)
@@ -29,7 +28,18 @@ class AsyncProductKt {
 
     fun VerificarNombreExistenciaProducto(idProducto:Int,nombre:String){
          GlobalScope.launch  {
-            var resultado=bd.VerificarExistenciaNombreArticulo(idProducto,nombre)
+            val resultado = try {
+                iProductoRepository.VerificarExistenciaNombreArticulo(codeCia, BASECONN.TIPO_CONSULTA, idProducto, nombre).execute().body()
+                    ?: ResultProcesoVerificarNombre().apply {
+                        code = 99
+                        mensajeResult = "Verificar su conexión a internet"
+                    }
+            } catch (e: Exception) {
+                ResultProcesoVerificarNombre().apply {
+                    code = 99
+                    mensajeResult = "Verificar su conexión a internet"
+                }
+            }
 
            launch(Dispatchers.Main){
                 if(resultado.code==199){
@@ -53,7 +63,11 @@ class AsyncProductKt {
 
     fun GetProductosTiempo(){
          GlobalScope.launch  {
-            val result=BdConnectionSql.getSinglentonInstance().GetProductsConTiempo()
+            val result = try {
+                iProductoRepository.GetProductsConTiempo(codeCia, BASECONN.TIPO_CONSULTA).execute().body() ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
 
            launch(Dispatchers.Main){
                 iProductosTiempoConsulta?.ResultProductosTiempo(result)

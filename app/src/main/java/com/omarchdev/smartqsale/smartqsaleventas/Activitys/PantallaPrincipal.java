@@ -32,7 +32,6 @@ import android.widget.Toast;
 import com.google.android.material.navigation.NavigationView;
 import com.omarchdev.smartqsale.smartqsaleventas.AsyncTask.AsyncCaja;
 import com.omarchdev.smartqsale.smartqsaleventas.AsyncTask.AsyncUsers;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.DbHelper;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.DialogFragments.DialogAperturaCaja;
@@ -349,7 +348,6 @@ public class PantallaPrincipal extends AppCompatActivity
             new df_confi_terminal().show(getSupportFragmentManager(), "");
         } else if (id == R.id.nav_salir) {
 
-            BdConnectionSql.getSinglentonInstance().finalizar();
             finish();
             Intent intent = new Intent(Intent.ACTION_MAIN);
             intent.addCategory(Intent.CATEGORY_HOME);

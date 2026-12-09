@@ -5,15 +5,26 @@ import android.app.Dialog
 import android.os.Bundle
 import androidx.fragment.app.DialogFragment
 import android.view.*
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
+import com.omarchdev.smartqsale.smartqsaleventas.Model.FechaFinalProductoResponse
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ProductoEnVenta
 import com.omarchdev.smartqsale.smartqsaleventas.R
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
 import kotlinx.android.synthetic.main.df_edit_product_tiempo_pedido.*
 import kotlinx.android.synthetic.main.df_edit_product_tiempo_pedido.view.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 class DfEditProductTiempoPedido():DialogFragment(){
+
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iPedidoRepository = retro.create(IPedidoRespository::class.java)
 
     private var product=ProductoEnVenta()
     private var listenerEditarProductoTiempoPedido:ListenerEditarProductoTiempoPedido?=null
@@ -65,7 +76,12 @@ class DfEditProductTiempoPedido():DialogFragment(){
 
         btnClock2.setOnClickListener {
             GlobalScope.launch {
-                var t= BdConnectionSql.getSinglentonInstance().ObtenerFechaFinalProducto(product.horaInicio)
+                val t = try {
+                    iPedidoRepository.ObtenerFechaFinalProducto(codeCia, TIPO_CONSULTA, product.horaInicio).execute().body()
+                        ?: FechaFinalProductoResponse()
+                } catch (e: Exception) {
+                    FechaFinalProductoResponse()
+                }
                launch(Dispatchers.Main){
                     edtHoraFinal.setText(t.horaFinal)
                     txtHoras.setText("${String.format("%.0f",t.cantidad)}")

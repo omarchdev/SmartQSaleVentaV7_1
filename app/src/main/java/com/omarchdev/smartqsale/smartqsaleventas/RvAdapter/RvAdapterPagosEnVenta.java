@@ -14,17 +14,27 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.BASE_URL_API;
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA;
+import static com.omarchdev.smartqsale.smartqsaleventas.Model.CiaTiendaKt.GetJsonCiaTiendaBase64x3;
+
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.DecimalControlKt;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.EliminarPagoTemporalDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ProcessResult;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mPagosEnVenta;
 import com.omarchdev.smartqsale.smartqsaleventas.R;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
  * Created by OMAR CHH on 06/12/2017.
@@ -32,7 +42,12 @@ import java.util.List;
 
 public class RvAdapterPagosEnVenta extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final String simboloMoneda;
-    private final BdConnectionSql bdConnectionSql;
+    private final String codeCia = GetJsonCiaTiendaBase64x3();
+    private final IPedidoRespository iPedidoRespository = new Retrofit.Builder()
+            .baseUrl(BASE_URL_API)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(IPedidoRespository.class);
     private final int idMetodoPago;
     private final BigDecimal cantidadCancelada;
     private final String tipoPago;
@@ -98,7 +113,6 @@ public class RvAdapterPagosEnVenta extends RecyclerView.Adapter<RecyclerView.Vie
         longitudRecyclerView = 0;
         montoPagado = new BigDecimal(0);
         simboloMoneda = Constantes.DivisaPorDefecto.SimboloDivisa;
-        bdConnectionSql = BdConnectionSql.getSinglentonInstance();
         idMetodoPago = 0;
         cantidadCancelada = new BigDecimal(0);
         tipoPago = "";
@@ -310,7 +324,27 @@ public class RvAdapterPagosEnVenta extends RecyclerView.Adapter<RecyclerView.Vie
 
         @Override
         protected Byte doInBackground(Integer... integers) {
-            return bdConnectionSql.EliminarPagoTemporal(integers[0], list.get(integers[1]).getIdTipoPago());
+            try {
+                EliminarPagoTemporalDto dto = new EliminarPagoTemporalDto(
+                        integers[0],
+                        list.get(integers[1]).getIdTipoPago(),
+                        0
+                );
+                SolicitudEnvio<EliminarPagoTemporalDto> sol = new SolicitudEnvio<>(
+                        codeCia,
+                        TIPO_CONSULTA,
+                        dto,
+                        Constantes.Terminal.idTerminal,
+                        Constantes.Usuario.idUsuario
+                );
+                ProcessResult<Boolean> res = iPedidoRespository.EliminarPagoTemporal(sol).execute().body();
+                if (res != null && (res.getCodeResult() == 100 || Boolean.TRUE.equals(res.getData()))) {
+                    return 1;
+                }
+                return 0;
+            } catch (Exception e) {
+                return 0;
+            }
         }
 
 

@@ -96,5 +96,17 @@ class ConfiguracionEmpresa {
     var bUsaDetraccion = false
     @SerializedName("nMonto_minimo_uso_detraccion")
     var nMonto_minimo_uso_detraccion = 0.0
+    @SerializedName("iTipoListaProductosPantallaPedido")
+    var iTipoListaProductosPantallaPedido: Byte = 0
+    @SerializedName("bUsaListaPrecios")
+    var bUsaListaPrecios = false
+    @SerializedName("bMantenerVendedorEntreVentas")
+    var bMantenerVendedorEntreVentas = false
+    @SerializedName("bSeleccionar_cliente_iniciar_pedido")
+    var bSeleccionar_cliente_iniciar_pedido = false
+    @SerializedName("bCliente_usa_codigo_adicional1")
+    var bCliente_usa_codigo_adicional1 = false
+    @SerializedName("bsolicitar_clave_anulacion")
+    var bsolicitar_clave_anulacion = false
 
 }

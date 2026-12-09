@@ -1,16 +1,33 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask;
 
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.BASE_URL_API;
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA;
+import static com.omarchdev.smartqsale.smartqsaleventas.Model.CiaTiendaKt.GetJsonCiaTiendaBase64x3;
+
 import android.os.AsyncTask;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ActualizarRolProcesoRequest;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GuardarCambiosRolProcesoRequest;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mProcesoRol;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mRol;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IUsuarioRepository;
 
+import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 public class AsyncRoles {
 
-    BdConnectionSql bdConnectionSql=BdConnectionSql.getSinglentonInstance();
+    private final String codeCia = GetJsonCiaTiendaBase64x3();
+    private final IUsuarioRepository iUsuarioRepository = new Retrofit.Builder()
+            .baseUrl(BASE_URL_API)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(IUsuarioRepository.class);
 
     ListenerRoles listenerRoles;
 
@@ -33,7 +50,19 @@ public class AsyncRoles {
 
         @Override
         protected List<mRol> doInBackground(Void... voids) {
-            return bdConnectionSql.ObtenerRoles();
+            try {
+                List<mRol> list = iUsuarioRepository.ObtenerRoles().execute().body();
+                if (list != null) {
+                    return list;
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            List<mRol> err = new ArrayList<>();
+            mRol mRol = new mRol();
+            mRol.setIdRol(-99);
+            err.add(mRol);
+            return err;
         }
 
         @Override
@@ -86,8 +115,12 @@ public class AsyncRoles {
 
         @Override
         protected Integer doInBackground(Integer... integers) {
-            bdConnectionSql.ActualizarRolProceso(idEstado,lpermitir);
-            return   1;
+            try {
+                iUsuarioRepository.ActualizarRolProceso(new ActualizarRolProcesoRequest(idEstado, lpermitir)).execute();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return 1;
         }
         @Override
         protected void onPostExecute(Integer dato) {
@@ -102,7 +135,12 @@ public class AsyncRoles {
     private class ObtenerProcesosRol extends AsyncTask<Integer,Void,List<mProcesoRol>>{
         @Override
         protected List<mProcesoRol> doInBackground(Integer... integers) {
-            return bdConnectionSql.obtenerProcesosRol(integers[0]);
+            try {
+                return iUsuarioRepository.ObtenerProcesosRol(Constantes.Empresa.idEmpresa, integers[0]).execute().body();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
         @Override
         protected void onPostExecute(List<mProcesoRol> mProcesoRols) {
@@ -147,7 +185,21 @@ public class AsyncRoles {
 
         @Override
         protected Byte doInBackground(Integer... integers) {
-            return bdConnectionSql.GuardarCambiosRolProceso(integers[0],rolList);
+            try {
+                GuardarCambiosRolProcesoRequest req = new GuardarCambiosRolProcesoRequest(integers[0], rolList);
+                SolicitudEnvio<GuardarCambiosRolProcesoRequest> sol = new SolicitudEnvio<>(
+                        codeCia,
+                        TIPO_CONSULTA,
+                        req,
+                        Constantes.Terminal.idTerminal,
+                        Constantes.Usuario.idUsuario
+                );
+                Byte res = iUsuarioRepository.GuardarCambiosRolProceso(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return (byte) 99;
+            }
         }
 
         @Override

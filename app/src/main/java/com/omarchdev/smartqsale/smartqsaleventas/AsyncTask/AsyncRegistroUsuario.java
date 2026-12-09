@@ -1,15 +1,24 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask;
 
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.BASE_URL_API;
+
 import android.content.Context;
 import android.os.AsyncTask;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultRegisterUser;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mTipoTienda;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mUsuario;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ILoginRepository;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.RegistroEmpresaRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ResultRegisterUserDto;
 
+import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
  * Created by OMAR CHH on 09/05/2018.
@@ -20,10 +29,15 @@ public class AsyncRegistroUsuario {
 
     ObtenerSegmento obtenerSegmento;
     ListenerSegmentos listenerSegmentos;
-    BdConnectionSql bdConnectionSql;
     RegistroUsuario registroUsuario;
     Context context;
     ControladorProcesoCargar c;
+    Retrofit retro = new Retrofit.Builder()
+            .baseUrl(BASE_URL_API)
+            .client(Constantes.ConfiRetrofitTimeOut.okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build();
+    ILoginRepository iLoginRepository = retro.create(ILoginRepository.class);
 
     public void setiEstadoRegistroUsuario(IEstadoRegistroUsuario iEstadoRegistroUsuario) {
         this.iEstadoRegistroUsuario = iEstadoRegistroUsuario;
@@ -51,7 +65,6 @@ public class AsyncRegistroUsuario {
     public AsyncRegistroUsuario() {
 
         obtenerSegmento=new ObtenerSegmento();
-        bdConnectionSql=BdConnectionSql.getSinglentonInstance();
     }
 
 
@@ -70,7 +83,13 @@ public class AsyncRegistroUsuario {
 
         @Override
         protected List<mTipoTienda> doInBackground(Void... voids) {
-            return bdConnectionSql.ObtenerTiposTienda();
+            try {
+                List<mTipoTienda> list = iLoginRepository.ObtenerTiposTienda().execute().body();
+                return list != null ? list : new ArrayList<>();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -102,7 +121,26 @@ public class AsyncRegistroUsuario {
 
         @Override
         protected ResultRegisterUser doInBackground(mUsuario... mUsuarios) {
-            return bdConnectionSql.RegistrarUsuarioV2(mUsuarios[0]);
+            try {
+                mUsuario u = mUsuarios[0];
+                RegistroEmpresaRequestDto req = new RegistroEmpresaRequestDto(
+                        u.getNombreUsuario() != null ? u.getNombreUsuario() : "",
+                        u.getNombreTienda() != null ? u.getNombreTienda() : "",
+                        u.getEmail() != null ? u.getEmail() : "",
+                        u.getContrasena() != null ? u.getContrasena() : "",
+                        u.getTelefono() != null ? u.getTelefono() : "",
+                        u.getIdSegmento(),
+                        u.getcDireccion() != null ? u.getcDireccion() : "",
+                        u.getcNumRuc() != null ? u.getcNumRuc() : ""
+                );
+                ResultRegisterUserDto res = iLoginRepository.RegistrarEmpresaV2(req).execute().body();
+                if (res != null) {
+                    return new ResultRegisterUser(res.getCode(), res.getMessage());
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return new ResultRegisterUser(0, "Error al conectarse para registrar");
         }
 
         @Override
@@ -132,7 +170,24 @@ public class AsyncRegistroUsuario {
 
         @Override
         protected String doInBackground(mUsuario... mUsuarios) {
-            return bdConnectionSql.RegistrarUsuario(mUsuarios[0]);
+            try {
+                mUsuario u = mUsuarios[0];
+                RegistroEmpresaRequestDto req = new RegistroEmpresaRequestDto(
+                        u.getNombreUsuario() != null ? u.getNombreUsuario() : "",
+                        u.getNombreTienda() != null ? u.getNombreTienda() : "",
+                        u.getEmail() != null ? u.getEmail() : "",
+                        u.getContrasena() != null ? u.getContrasena() : "",
+                        u.getTelefono() != null ? u.getTelefono() : "",
+                        u.getIdSegmento(),
+                        u.getcDireccion() != null ? u.getcDireccion() : "",
+                        u.getcNumRuc() != null ? u.getcNumRuc() : ""
+                );
+                String res = iLoginRepository.RegistrarEmpresa(req).execute().body();
+                return res != null ? res : "1";
+            } catch (Exception e) {
+                e.printStackTrace();
+                return "1";
+            }
         }
 
         @Override

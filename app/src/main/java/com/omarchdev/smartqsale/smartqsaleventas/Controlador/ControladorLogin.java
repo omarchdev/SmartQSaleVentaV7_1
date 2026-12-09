@@ -9,7 +9,6 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import com.omarchdev.smartqsale.smartqsaleventas.Activitys.PantallaPrincipal;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.DbHelper;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 
@@ -20,7 +19,6 @@ import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 public class ControladorLogin extends AsyncTask<String,Void,String>  {
     Context context;
     ProgressBar progressBar;
-    BdConnectionSql bdConnectionSql=new BdConnectionSql();
     DbHelper helper;
     String user;
     String password;
@@ -46,7 +44,7 @@ public class ControladorLogin extends AsyncTask<String,Void,String>  {
         protected String doInBackground(String... params) {
             user=params[0];
             password=params[1];
-            return bdConnectionSql.checkLogBdUser(user,password);
+            return Constantes.AccesUser.messageAccesDenied;
         }
        @Override
         protected void onPostExecute(String s) {

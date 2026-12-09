@@ -241,9 +241,141 @@ interface IPedidoRespository {
         @Header("idCabeceraPedido") idCabeceraPedido: Int
     ): Call<Byte>
 
+    @POST("api/Pedido/GuardaAccionFlujoPedido")
+    fun GuardaAccionFlujoPedido(
+        @Body sol: SolicitudEnvio<AccionFlujoPedidoRequest>
+    ): Call<Boolean>
 
+    @POST("api/Pedido/GuardaAccionFlujoPagoPedido")
+    fun GuardaAccionFlujoPagoPedido(
+        @Body sol: SolicitudEnvio<AccionFlujoPagoPedidoRequest>
+    ): Call<Boolean>
 
+    @POST("api/Pedido/ActualizarEstadoEntrega")
+    fun ActualizarEstadoEntrega(
+        @Body sol: SolicitudEnvio<Int>
+    ): Call<EstadoEntrega>
 
+    @POST("api/Pedido/ActualizarVerificadoPedido")
+    fun ActualizarVerificadoPedido(
+        @Body sol: SolicitudEnvio<VerificadoPedidoRequest>
+    ): Call<ResultProcces>
 
+    @GET("api/Pedido/EstadoPromocionPedido")
+    fun EstadoPromocionPedido(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String
+    ): Call<Promocion>
+
+    @GET("api/Pedido/ObtenerFechaFinalProducto")
+    fun ObtenerFechaFinalProducto(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("fechaInit") fechaInit: String
+    ): Call<FechaFinalProductoResponse>
+
+    @GET("api/Pedido/ObtenerHoraActual")
+    fun ObtenerHoraActual(): Call<Tiempo>
+
+    @POST("api/Pedido/GuardarCabeceraPedido")
+    fun GuardarCabeceraPedido(
+        @Body sol: SolicitudEnvio<GuardarCabeceraPedidoRequest>
+    ): Call<Byte>
+
+    @GET("api/Pedido/GetPedidosNotificacion")
+    fun GetPedidosNotificacion(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String
+    ): Call<NotificacionPedidoResponse>
+
+    @GET("api/Report/ObtenerReportePeriodoData")
+    fun ObtenerReportePeriodoData(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoConsulta") tipoConsulta: String,
+        @Query("idTienda") idTienda: Int,
+        @Query("fInicio") fInicio: String,
+        @Query("fFinal") fFinal: String
+    ): Call<ReportePeriodoDataResponse>
+
+    @POST("api/Pedido/GuardarDetallePedidoCW")
+    fun GuardarDetallePedidoCW(
+        @Body sol: SolicitudEnvio<GuardarDetallePedidoCwRequest>
+    ): Call<Byte>
+
+    @GET("api/Pedido/ObtenerPedidosTimer")
+    fun ObtenerPedidosTimer(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("idUltimaCabecera") idUltimaCabecera: Int
+    ): Call<List<mCabeceraPedido>>
+
+    @GET("api/Pedido/ObtenerPedidosPeriodo")
+    fun ObtenerPedidosPeriodo(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("desde") desde: String,
+        @Query("hasta") hasta: String,
+        @Query("idCliente") idCliente: Int
+    ): Call<List<mCabeceraPedido>>
+
+    @GET("api/Pedido/ObtenerPedidosTiendaV2")
+    fun ObtenerPedidosTiendaV2(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("fi") fi: String,
+        @Query("ff") ff: String,
+        @Query("cIdentificador") cIdentificador: String,
+        @Query("idTipoZona") idTipoZona: Int
+    ): Call<List<mCabeceraPedido>>
+
+    @GET("api/Pedido/ObtenerDatosPedidoCW")
+    fun ObtenerDatosPedidoCW(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("idCabeceraPedido") idCabeceraPedido: Int
+    ): Call<DatosPedidoCwResponse>
+
+    @POST("api/Pedido/GeneraPromocion")
+    fun GeneraPromocion(
+        @Body sol: SolicitudEnvio<GeneraPromocionRequest>
+    ): Call<Boolean>
+
+    @POST("api/Pedido/ActualizarPedidoProductoUnico")
+    fun ActualizarPedidoProductoUnico(
+        @Body sol: SolicitudEnvio<ActualizarPedidoProductoUnicoRequest>
+    ): Call<ResultProcces>
+
+    @GET("api/Pedido/ObtenerAreasImpresionProductosPedidoAnulacion")
+    fun ObtenerAreasImpresionProductosPedidoAnulacion(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("idCabeceraPedido") idCabeceraPedido: Int
+    ): Call<List<ProductoEnVenta>>
+
+    @GET("api/Pedido/VerificarExistePedido")
+    fun VerificarExistePedido(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("idTerminal") idTerminal: Int,
+        @Query("idUsuario") idUsuario: Int
+    ): Call<Int>
+
+    @POST("api/Pedido/GenerarNuevoPedido")
+    fun GenerarNuevoPedido(
+        @Body sol: SolicitudEnvio<Int>
+    ): Call<Int>
+
+    @GET("api/Pedido/GetUltimoPedido")
+    fun GetUltimoPedido(
+        @Query("codeCia") codeCia: String,
+        @Query("tipoBusqueda") tipoBusqueda: String,
+        @Query("idTerminal") idTerminal: Int,
+        @Query("idUsuario") idUsuario: Int
+    ): Call<Pedido>
+
+    @POST("api/Pedido/GuardarProductoDetallePedido")
+    fun GuardarProductoDetallePedido(
+        @Body sol: SolicitudEnvio<GuardarProductoDetallePedidoRequest>
+    ): Call<Boolean>
 
 }

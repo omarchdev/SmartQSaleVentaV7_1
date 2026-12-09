@@ -1,14 +1,25 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 
 import android.content.Context
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mAreaProduccion
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IAreasProduccionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class AsyncAreasProduccion{
+
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iAreasProduccionRepository = retro.create(IAreasProduccionRepository::class.java)
 
     var listenerAreasProduccion:ListenerAreasProduccion?=null
     var listenerObtenerAreaProduccion:ListenerObtenerAreaProduccion?=null
@@ -40,7 +51,16 @@ class AsyncAreasProduccion{
         controladorProcesoCargar.IniciarDialogCarga("Editando Area")
          GlobalScope.launch  {
 
-            var respuesta:Byte?=BdConnectionSql.getSinglentonInstance()?.EditarAreaProduccion(area)
+            val respuesta: Byte? = try {
+                if (area != null) {
+                    val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, area, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario)
+                    iAreasProduccionRepository.EditarAreaProduccion(sol).execute().body() ?: 99.toByte()
+                } else {
+                    99.toByte()
+                }
+            } catch (e: Exception) {
+                99.toByte()
+            }
            launch(Dispatchers.Main){
                 controladorProcesoCargar.FinalizarDialogCarga()
                 if(respuesta==100.toByte()) {
@@ -58,7 +78,16 @@ class AsyncAreasProduccion{
     fun GuardarAreaProduccion(area:mAreaProduccion?){
 
          GlobalScope.launch  {
-            var respuesta:Byte?=BdConnectionSql.getSinglentonInstance().GuardarAreaProduccion(area)
+            val respuesta: Byte? = try {
+                if (area != null) {
+                    val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, area, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario)
+                    iAreasProduccionRepository.GuardarAreaProduccion(sol).execute().body() ?: 99.toByte()
+                } else {
+                    99.toByte()
+                }
+            } catch (e: Exception) {
+                99.toByte()
+            }
            launch(Dispatchers.Main){
                 if(respuesta==100.toByte()){
                     listenerGuardarAreaProduccion?.GuardarExito()
@@ -70,7 +99,11 @@ class AsyncAreasProduccion{
     }
     fun getAreaPorId(idArea:Int){
          GlobalScope.launch  {
-            var areaProduccion:mAreaProduccion?=BdConnectionSql.getSinglentonInstance().getAreaPorId(idArea)
+            val areaProduccion: mAreaProduccion? = try {
+                iAreasProduccionRepository.GetAreaPorId(codeCia, TIPO_CONSULTA, idArea).execute().body()
+            } catch (e: Exception) {
+                null
+            }
            launch(Dispatchers.Main){
                 if(areaProduccion!=null){
                     listenerObtenerAreaProduccion?.ResultadoObtenerArea(areaProduccion)
@@ -85,7 +118,11 @@ class AsyncAreasProduccion{
     fun ObtenerAreasProduccionListado(){
 
          GlobalScope.launch  {
-            var listadoAreas=BdConnectionSql.getSinglentonInstance().areasProduccion
+            val listadoAreas = try {
+                iAreasProduccionRepository.GetAreasProduccion(TIPO_CONSULTA, codeCia).execute().body()
+            } catch (e: Exception) {
+                null
+            }
            launch(Dispatchers.Main){
                   if (listadoAreas != null) {
                       listenerAreasProduccion?.ResultadosBusquedaArea(ArrayList(listadoAreas))
@@ -98,7 +135,17 @@ class AsyncAreasProduccion{
 
     fun EliminarAreaProduccion(area:mAreaProduccion){
          GlobalScope.launch  {
-            var respuesta=BdConnectionSql.getSinglentonInstance().EliminarAreaProduccion(area)
+            val respuesta = try {
+                iAreasProduccionRepository.EliminarAreaProduccion(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    area.idArea,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+                ).execute().body() ?: 99.toByte()
+            } catch (e: Exception) {
+                99.toByte()
+            }
             launch(Dispatchers.Main){
                 when (respuesta){
                     100.toByte()->listenerEliminarArea?.EliminarExito()

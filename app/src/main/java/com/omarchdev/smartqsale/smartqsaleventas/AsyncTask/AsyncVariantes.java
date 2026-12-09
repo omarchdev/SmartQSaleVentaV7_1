@@ -1,15 +1,33 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask;
 
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.BASE_URL_API;
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA;
+import static com.omarchdev.smartqsale.smartqsaleventas.Model.CiaTiendaKt.GetJsonCiaTiendaBase64x3;
+
 import android.os.AsyncTask;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorVariante;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.OpcionVariante;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.RespuestaExisVariante;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ValorOpcionVariante;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.Variante;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mProduct;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.CambiarEstadoVarianteRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ConfiguracionVarianteResponseDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.GuardarValorVarianteRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IVarianteRepo;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.OpcionVarianteRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ValorOpcionVarianteDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.VarianteDto;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
  * Created by OMAR CHH on 21/03/2018.
@@ -80,7 +98,81 @@ public class AsyncVariantes {
         public void ValoresObtenidos(List<OpcionVariante> opcionVarianteList);
     }
 
-    BdConnectionSql bdConnectionSql = BdConnectionSql.getSinglentonInstance();
+    Retrofit retro = new Retrofit.Builder()
+            .baseUrl(BASE_URL_API)
+            .client(Constantes.ConfiRetrofitTimeOut.okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build();
+    IVarianteRepo iVarianteRepo = retro.create(IVarianteRepo.class);
+    String ciaCode = GetJsonCiaTiendaBase64x3();
+
+    private List<Variante> mapVariantes(List<VarianteDto> dtos) {
+        List<Variante> list = new ArrayList<>();
+        if (dtos == null) return list;
+        for (VarianteDto d : dtos) {
+            Variante v = new Variante();
+            v.setIdVariante(d.getIdVariante());
+            v.setCodigoVariante(d.getCodigoVariante());
+            v.setStockProducto(d.getStockProducto());
+            v.setPrecioCompra(d.getPrecioCompra());
+            v.setPrecioVenta(d.getPrecioVenta());
+            v.setNombreVariante(d.getNombreVariante());
+            v.setEstadoEliminado(d.getEstadoEliminado());
+            v.setCodigoBarra(d.getCodigoBarra());
+            v.setLista(d.getLista());
+            v.setPVMultiple(d.getPVMultiple());
+            list.add(v);
+        }
+        return list;
+    }
+
+    private OpcionVarianteRequestDto toOpcionDto(OpcionVariante o) {
+        List<ValorOpcionVarianteDto> vals = new ArrayList<>();
+        if (o.getListValores() != null) {
+            for (ValorOpcionVariante v : o.getListValores()) {
+                vals.add(new ValorOpcionVarianteDto(
+                        v.getIdValor(),
+                        v.getDescripcion() != null ? v.getDescripcion() : "",
+                        v.getiNumItem(),
+                        v.getNumItemPadre(),
+                        v.getIdOpcionVariante(),
+                        v.getIdProducto()
+                ));
+            }
+        }
+        return new OpcionVarianteRequestDto(
+                o.getIdOpcionVariante(),
+                o.getIdProduct(),
+                o.getDescripcion() != null ? o.getDescripcion() : "",
+                o.getiNumIntem(),
+                o.getValores() != null ? o.getValores() : "",
+                vals
+        );
+    }
+
+    private OpcionVariante fromOpcionDto(OpcionVarianteRequestDto d) {
+        OpcionVariante o = new OpcionVariante();
+        o.setIdOpcionVariante(d.getIdOpcionVariante());
+        o.setIdProduct(d.getIdProduct());
+        o.setDescripcion(d.getDescripcion());
+        o.setiNumIntem(d.getINumIntem());
+        o.setValores(d.getValores());
+        List<ValorOpcionVariante> vals = new ArrayList<>();
+        if (d.getListValores() != null) {
+            for (ValorOpcionVarianteDto vd : d.getListValores()) {
+                ValorOpcionVariante v = new ValorOpcionVariante();
+                v.setIdValor(vd.getIdValor());
+                v.setDescripcion(vd.getDescripcion());
+                v.setiNumItem(vd.getINumItem());
+                v.setNumItemPadre(vd.getNumItemPadre());
+                v.setIdOpcionVariante(vd.getIdOpcionVariante());
+                v.setIdProducto(vd.getIdProducto());
+                vals.add(v);
+            }
+        }
+        o.setListValores(vals);
+        return o;
+    }
 
     public AsyncVariantes() {
 
@@ -141,7 +233,16 @@ public class AsyncVariantes {
 
         @Override
         protected RespuestaExisVariante doInBackground(Integer... integers) {
-            return bdConnectionSql.VeficarExistenciaVariante(integers[0]);
+            try {
+                RespuestaExisVariante r = iVarianteRepo.VerificarExistenciaVariante(ciaCode, TIPO_CONSULTA, integers[0]).execute().body();
+                if (r != null) return r;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            RespuestaExisVariante err = new RespuestaExisVariante();
+            err.setPermitir(false);
+            err.setMensaje("Existe un problema al eliminar las variantes. Verifique su conexión a internet.");
+            return err;
         }
 
         @Override
@@ -171,8 +272,17 @@ public class AsyncVariantes {
 
         @Override
         protected Byte doInBackground(mProduct... mProducts) {
-
-            return bdConnectionSql.CambiarEstadoVariante(mProducts[0]);
+            try {
+                CambiarEstadoVarianteRequestDto req = new CambiarEstadoVarianteRequestDto(
+                        mProducts[0].getIdProduct(), mProducts[0].isEstadoVariante());
+                SolicitudEnvio<CambiarEstadoVarianteRequestDto> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iVarianteRepo.CambiarEstadoVariante(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -233,15 +343,23 @@ public class AsyncVariantes {
 
         @Override
         protected List<Variante> doInBackground(Void... voids) {
-
-            result = bdConnectionSql.GuardarValorVariante(IdProduct, idItem, valor);
-            if (result == 100) {
-                return bdConnectionSql.GenerarVariantes(IdProduct);
-            } else {
-                return null;
+            try {
+                GuardarValorVarianteRequestDto req = new GuardarValorVarianteRequestDto(
+                        IdProduct, idItem, valor != null ? valor : "");
+                SolicitudEnvio<GuardarValorVarianteRequestDto> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Integer r = iVarianteRepo.GuardarValorVariante(sol).execute().body();
+                result = r != null ? r : 99;
+                if (result == 100) {
+                    SolicitudEnvio<Integer> solGen = new SolicitudEnvio<>(
+                            ciaCode, TIPO_CONSULTA, IdProduct, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                    return mapVariantes(iVarianteRepo.GenerarVariantes(solGen).execute().body());
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                result = 99;
             }
-
-
+            return null;
         }
 
         @Override
@@ -265,7 +383,27 @@ public class AsyncVariantes {
 
         @Override
         protected mProduct doInBackground(Integer... integers) {
-            return bdConnectionSql.ObtenerConfiguracionVariante(integers[0]);
+            try {
+                ConfiguracionVarianteResponseDto dto = iVarianteRepo
+                        .ObtenerConfiguracionVariante(ciaCode, TIPO_CONSULTA, integers[0])
+                        .execute().body();
+                if (dto == null) return null;
+                mProduct p = new mProduct();
+                p.setIdProduct(dto.getIdProduct());
+                p.setEstadoVariante(dto.getEstadoVariante());
+                List<OpcionVariante> ops = new ArrayList<>();
+                for (OpcionVarianteRequestDto o : dto.getOpcionVarianteList()) {
+                    ops.add(fromOpcionDto(o));
+                }
+                p.setOpcionVarianteList(ops);
+                List<Variante> vars = mapVariantes(dto.getVarianteList());
+                p.setVarianteList(vars);
+                p.setNumVariantes(vars.size());
+                return p;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -285,7 +423,15 @@ public class AsyncVariantes {
 
         @Override
         protected Byte doInBackground(Integer... integers) {
-            return bdConnectionSql.EliminarVariante(integers[0]);
+            try {
+                SolicitudEnvio<Integer> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, integers[0], Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iVarianteRepo.EliminarVariante(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -307,7 +453,23 @@ public class AsyncVariantes {
 
         @Override
         protected OpcionVariante doInBackground(OpcionVariante... opcionVariantes) {
-            return bdConnectionSql.GuardarValoresOpciones(opcionVariantes[0]);
+            try {
+                SolicitudEnvio<OpcionVarianteRequestDto> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, toOpcionDto(opcionVariantes[0]),
+                        Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                OpcionVarianteRequestDto res = iVarianteRepo.GuardarValoresOpciones(sol).execute().body();
+                if (res != null) {
+                    if (res.getIdProduct() == -1) {
+                        OpcionVariante err = new OpcionVariante();
+                        err.setIdProduct(-1);
+                        return err;
+                    }
+                    return fromOpcionDto(res);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return null;
         }
 
         @Override
@@ -326,7 +488,16 @@ public class AsyncVariantes {
 
         @Override
         protected Byte doInBackground(OpcionVariante... opcionVariantes) {
-            return bdConnectionSql.EliminarOpcion(opcionVariantes[0]);
+            try {
+                SolicitudEnvio<OpcionVarianteRequestDto> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, toOpcionDto(opcionVariantes[0]),
+                        Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iVarianteRepo.EliminarOpcion(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -347,7 +518,16 @@ public class AsyncVariantes {
 
         @Override
         protected OpcionVariante doInBackground(OpcionVariante... opcionVariantes) {
-            return bdConnectionSql.GuardarOpcionProductoVariante(opcionVariantes[0].getIdProduct(), opcionVariantes[0].getDescripcion());
+            try {
+                SolicitudEnvio<OpcionVarianteRequestDto> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, toOpcionDto(opcionVariantes[0]),
+                        Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                OpcionVarianteRequestDto res = iVarianteRepo.GuardarOpcionProductoVariante(sol).execute().body();
+                if (res != null) return fromOpcionDto(res);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return null;
         }
 
         @Override
@@ -368,7 +548,14 @@ public class AsyncVariantes {
 
         @Override
         protected List<Variante> doInBackground(Integer... integers) {
-            return bdConnectionSql.GenerarVariantes(integers[0]);
+            try {
+                SolicitudEnvio<Integer> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, integers[0], Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                return mapVariantes(iVarianteRepo.GenerarVariantes(sol).execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -389,7 +576,12 @@ public class AsyncVariantes {
 
         @Override
         protected List<Variante> doInBackground(Integer... integers) {
-            return bdConnectionSql.getVariantesProducto(integers[0], null);
+            try {
+                return mapVariantes(iVarianteRepo.GetVariantesProducto(ciaCode, TIPO_CONSULTA, integers[0]).execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -434,7 +626,28 @@ public class AsyncVariantes {
 
         @Override
         protected Byte doInBackground(Variante... variantes) {
-            return bdConnectionSql.ActualizarVariantePorId(variantes[0]);
+            try {
+                Variante v = variantes[0];
+                VarianteDto dto = new VarianteDto(
+                        v.getIdVariante(),
+                        v.getCodigoVariante() != null ? v.getCodigoVariante() : "",
+                        v.getStockProducto(),
+                        v.getPrecioCompra() != null ? v.getPrecioCompra() : BigDecimal.ZERO,
+                        v.getPrecioVenta() != null ? v.getPrecioVenta() : BigDecimal.ZERO,
+                        v.getNombreVariante() != null ? v.getNombreVariante() : "",
+                        v.getEstadoEliminado() != null ? v.getEstadoEliminado() : "",
+                        v.getCodigoBarra() != null ? v.getCodigoBarra() : "",
+                        v.getLista() != null ? v.getLista() : new ArrayList<>(),
+                        v.isPVMultiple()
+                );
+                SolicitudEnvio<VarianteDto> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, dto, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iVarianteRepo.ActualizarVariantePorId(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override

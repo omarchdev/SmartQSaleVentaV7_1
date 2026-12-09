@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.WebView;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.R;
 
 import java.util.Calendar;
@@ -17,7 +16,6 @@ public class LoginActivity extends ActivityParent {
 
     final Calendar c = Calendar.getInstance();
     WebView mWebView;
-    BdConnectionSql bdConnectionSql;
     String myIMEI = "";
     Dialog dialog;
     byte respuesta = 0;
@@ -25,9 +23,7 @@ public class LoginActivity extends ActivityParent {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
-        bdConnectionSql = BdConnectionSql.getSinglentonInstance();
         myIMEI = Settings.Secure.getString(this.getContentResolver(), Settings.Secure.ANDROID_ID);
-        bdConnectionSql.GetStringConnectionStart();
         new loguinUser().execute();
 
 
@@ -63,7 +59,6 @@ public class LoginActivity extends ActivityParent {
 
         @Override
         protected Boolean doInBackground(Void... voids) {
-            respuesta = bdConnectionSql.SimboloMonedaPorDefecto();
             return true;
         }
 

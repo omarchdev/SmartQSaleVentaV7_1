@@ -1,12 +1,14 @@
 package com.omarchdev.smartqsale.smartqsaleventas.ConsultaHttp
 
 import com.omarchdev.smartqsale.smartqsaleventas.API.ApiConsultaDocumento
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
 import com.omarchdev.smartqsale.smartqsaleventas.Model.*
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICompanyRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -566,7 +568,14 @@ public class HttpConsultas{
     fun ConsultaServicio(){
 
          GlobalScope.launch  {
-            var r=BdConnectionSql.getSinglentonInstance().GetNumeroSoporte()
+            val r = try {
+                val retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val repo = retro.create(ICompanyRepository::class.java)
+                repo.GetNumeroSoporte().execute().body() ?: mNumServicioConsulta()
+            } catch (e: Exception) {
+                mNumServicioConsulta()
+            }
             r.resultado.length
            launch(Dispatchers.Main){
                 r.resultado.length

@@ -13,7 +13,6 @@ import android.util.Log
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import com.github.javiersantos.bottomdialogs.BottomDialog
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ConnectionValid
 import com.omarchdev.smartqsale.smartqsaleventas.DialogFragments.DialogCargaAsync
 import com.omarchdev.smartqsale.smartqsaleventas.DialogFragments.MessageBreakConnection
@@ -89,7 +88,7 @@ open class ActivityParent(): AppCompatActivity(), ConnectionValid.ConnectionStat
             }
             val networkUtil= NetworkUtil(this)
             conexionActiva=networkUtil.statusConnection()
-            BdConnectionSql.getSinglentonInstance().nombreRed=networkUtil.nameConnection()
+            nombreRedActual=networkUtil.nameConnection()
 
             val filter = IntentFilter(connectionChange)
             this.registerReceiver(broadcast,filter)
@@ -120,32 +119,28 @@ open class ActivityParent(): AppCompatActivity(), ConnectionValid.ConnectionStat
     }
 
 
+    private var nombreRedActual: String = ""
+
     fun verificarConexion(p0:Context?){
          GlobalScope.launch  {
             val networkUtil= NetworkUtil(p0)
             networkUtil.VerificarConexion()
             conexionActiva=networkUtil.statusConnection()
              tempNamerConnection=networkUtil.nameConnection()
-            if(BdConnectionSql.getSinglentonInstance().nombreRed!=tempNamerConnection){
-                BdConnectionSql.getSinglentonInstance().setConnectionVentasFin()
-            }
             if(networkUtil.statusConnection()){
-
+                nombreRedActual = tempNamerConnection
                launch(Dispatchers.Main){
                     recuperarConexion()
                 }
             }else{
-
-                var c= BdConnectionSql.getSinglentonInstance().connectionVentas
                 tempNamerConnection=""
                 try{
-                    // BdConnectionSql.getSinglentonInstance().setConnectionVentasFin()
-                    if(c==null &&  !BdConnectionSql.getSinglentonInstance().nombreRed.isEmpty() &&  tempNamerConnection.isEmpty()){
+                    if(nombreRedActual.isNotEmpty() && tempNamerConnection.isEmpty()){
                        launch(Dispatchers.Main){
                             try{
                                 if(p0!=null && mostrarConexion){
                                     DialogFallaConexion()
-                                    BdConnectionSql.getSinglentonInstance().nombreRed=""
+                                    nombreRedActual=""
                                     Log.e("Mostrar-> ","  SI ")
                                 }else{
 
@@ -155,8 +150,6 @@ open class ActivityParent(): AppCompatActivity(), ConnectionValid.ConnectionStat
                                 Log.e("Error",f.toString())
                             }
                         }
-                    }else{
-                        Log.e("Conexion -> ","  NO CERRADA  ")
                     }
                 }catch (f:Exception){
                     Log.e("Excepcion conn",f.toString())
@@ -186,45 +179,6 @@ open class ActivityParent(): AppCompatActivity(), ConnectionValid.ConnectionStat
 
 
     fun recuperarConexion(){
-
-
-        //    var progress:Dialog?=null
-        //  if(mostrarConexion){
-        //     progress=dialogCargaAsync?.getDialogCarga("Recuperando conexión")
-        //       progress?.show()
-        //       }
-        Log.e("Verifica ",BdConnectionSql.getSinglentonInstance().isSeConectoVentas.toString() )
-        if(BdConnectionSql.getSinglentonInstance().connectionVentas==null
-                && BdConnectionSql.getSinglentonInstance().isSeConectoVentas &&
-                tempNamerConnection!=BdConnectionSql.getSinglentonInstance().nombreRed) {
-            var dialogCargaAsync:DialogCargaAsync?=DialogCargaAsync(this)
-            var progress:Dialog?=null
-            if(mostrarConexion){
-                dialogConexionPedida?.dismiss()
-
-                progress=dialogCargaAsync?.getDialogCarga("Recuperando conexión")
-                progress?.show()
-
-            }
-             GlobalScope.launch  {
-                try{
-                    Log.e(" VERIFICADO  ", "Conectado")
-                    BdConnectionSql.getSinglentonInstance().nombreRed = tempNamerConnection
-                    BdConnectionSql.getSinglentonInstance().ConectarInstanciaPrincipal()
-
-                }catch (f:Exception){
-                    Log.e("ERROR " ,f.toString())
-1
-                }
-               launch(Dispatchers.Main){
-                    progress?.dismiss()
-                }
-            }
-
-        }
-
-
-
     }
 
     override fun onStart() {

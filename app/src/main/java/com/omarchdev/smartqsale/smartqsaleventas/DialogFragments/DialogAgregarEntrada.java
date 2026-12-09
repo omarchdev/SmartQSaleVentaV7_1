@@ -1,6 +1,9 @@
 package com.omarchdev.smartqsale.smartqsaleventas.DialogFragments;
 
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.BASE_URL_API;
+import static com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA;
 import static com.omarchdev.smartqsale.smartqsaleventas.Control.MethodsNumber.ReplaceCommaToDot;
+import static com.omarchdev.smartqsale.smartqsaleventas.Model.CiaTiendaKt.GetJsonCiaTiendaBase64x3;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -24,8 +27,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.omarchdev.smartqsale.smartqsaleventas.AdapterMPagoSpinner;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.AgregarIngresoRetiroRequest;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mCierre;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mDetalleMovCaja;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mMedioPago;
@@ -33,6 +37,8 @@ import com.omarchdev.smartqsale.smartqsaleventas.Model.mMotivo_Ingreso_Retiro;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mResumenMedioPago;
 import com.omarchdev.smartqsale.smartqsaleventas.MotivoRetiroSpinnerAdapter;
 import com.omarchdev.smartqsale.smartqsaleventas.R;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICajaRepository;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICierreRepository;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -40,6 +46,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import androidx.cardview.widget.CardView;
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
  * Created by OMAR CHH on 30/01/2018.
@@ -64,7 +72,11 @@ public class DialogAgregarEntrada extends DialogFragment implements View.OnClick
     Dialog dialog;
     BigDecimal bMonto;
     String montoApertura = "";
-    BdConnectionSql bdConnectionSql = BdConnectionSql.getSinglentonInstance();
+    final String codeCia = GetJsonCiaTiendaBase64x3();
+    Retrofit retro = new Retrofit.Builder().baseUrl(BASE_URL_API)
+            .addConverterFactory(GsonConverterFactory.create()).build();
+    ICajaRepository iCajaRepository = retro.create(ICajaRepository.class);
+    ICierreRepository iCierreRepository = retro.create(ICierreRepository.class);
     TextView txtTitulo, txtValorDisponible;
     String tipo = "";
     AdapterMPagoSpinner adapterMPagoSpinner;
@@ -276,19 +288,42 @@ public class DialogAgregarEntrada extends DialogFragment implements View.OnClick
                 if (bMonto.compareTo(montoComparar) == 1) {
                     respuesta=2;
                 } else if (bMonto.compareTo(montoComparar) <= 0) {
-                    respuesta = bdConnectionSql.AgregarIngresoRetiro((byte) 2, bMonto, idMotivo, idMedioPago, edtObservacion.getText().toString(), cierre.getIdCierre());
-
+                    respuesta = ejecutarAgregarIngresoRetiro((byte) 2);
                 }
 
 
             } else if (tipo.equals("Entrada")) {
-                respuesta = bdConnectionSql.AgregarIngresoRetiro((byte) 1, bMonto, idMotivo, idMedioPago, edtObservacion.getText().toString(), cierre.getIdCierre());
-
+                respuesta = ejecutarAgregarIngresoRetiro((byte) 1);
             }
 
         }
 
         return respuesta;
+    }
+
+    private byte ejecutarAgregarIngresoRetiro(byte tipoRegistro) {
+        try {
+            AgregarIngresoRetiroRequest req = new AgregarIngresoRetiroRequest(
+                    tipoRegistro,
+                    bMonto,
+                    idMotivo,
+                    idMedioPago,
+                    edtObservacion.getText().toString(),
+                    cierre.getIdCierre()
+            );
+            SolicitudEnvio<AgregarIngresoRetiroRequest> sol = new SolicitudEnvio<>(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    req,
+                    Constantes.Terminal.idTerminal,
+                    Constantes.Usuario.idUsuario
+            );
+            Byte res = iCajaRepository.AgregarIngresoRetiro(sol).execute().body();
+            return res != null ? res : 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0;
+        }
     }
     @Override
     public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -383,27 +418,31 @@ public class DialogAgregarEntrada extends DialogFragment implements View.OnClick
         @Override
         protected Byte doInBackground(Void... voids) {
 
-            if (tipo.equals("Entrada")) {
-                listMedioPago = bdConnectionSql.getMedioPagoEfectivo();
-            } else if (tipo.equals("Retiro")) {
-                mResumenMedioPagoList = bdConnectionSql.getResumenMP(cierre.getIdCierre());
-                if (mResumenMedioPagoList != null) {
-                    count = mResumenMedioPagoList.size();
+            try {
+                if (tipo.equals("Entrada")) {
+                    listMedioPago = iCajaRepository.GetMedioPagoEfectivo(codeCia, TIPO_CONSULTA).execute().body();
+                } else if (tipo.equals("Retiro")) {
+                    mResumenMedioPagoList = iCierreRepository.getResumenMP(cierre.getIdCierre(), TIPO_CONSULTA, codeCia).execute().body();
+                    if (mResumenMedioPagoList != null) {
+                        count = mResumenMedioPagoList.size();
 
-                    for (int i = 0; i < count; i++) {
-                        listMedioPago.add(new mMedioPago());
-                        listMedioPago.get(i).setiIdMedioPago(mResumenMedioPagoList.get(i).getIdMedioPago());
-                        listMedioPago.get(i).setcDescripcionMedioPago(mResumenMedioPagoList.get(i).getDescripcionMedioPago());
+                        for (int i = 0; i < count; i++) {
+                            listMedioPago.add(new mMedioPago());
+                            listMedioPago.get(i).setiIdMedioPago(mResumenMedioPagoList.get(i).getIdMedioPago());
+                            listMedioPago.get(i).setcDescripcionMedioPago(mResumenMedioPagoList.get(i).getDescripcionMedioPago());
+
+                        }
 
                     }
 
                 }
-
-            }
-            if (listMedioPago != null) {
-                if (mResumenMedioPagoList != null) {
-                    listMotivo = bdConnectionSql.getMotivoIngresoRetiro(tipo);
+                if (listMedioPago != null) {
+                    if (mResumenMedioPagoList != null) {
+                        listMotivo = iCajaRepository.GetMotivoIngresoRetiro(codeCia, TIPO_CONSULTA, tipo).execute().body();
+                    }
                 }
+            } catch (Exception e) {
+                e.printStackTrace();
             }
             return 0;
         }

@@ -41,6 +41,7 @@ public class ProductoEnVenta {
     boolean esPack;
     boolean esDetallePack;
     boolean esModificado;
+    @SerializedName(value = "descripcionModificador", alternate = {"DescripcionModificador"})
     String DescripcionModificador;
     List<ProductoEnVenta> productoEnVentaList;
     int idProductoPadre;
@@ -77,17 +78,23 @@ public class ProductoEnVenta {
     private BigDecimal costoTotal;
     private mAreaProduccion areaProduccion;
     private boolean bPrecioVariable;
+    @SerializedName(value = "controlTiempo", alternate = {"ControlTiempo"})
     private boolean ControlTiempo;
     private String horaInicio;
     private String horaFinal;
     private String estadoEliminado;
+    @SerializedName(value = "estadoGuardado", alternate = {"EstadoGuardado"})
     private String EstadoGuardado;
     private String DetallePack;
     private String InformacionAdicionalTiempo;
+    @SerializedName(value = "productoUnico", alternate = {"ProductoUnico"})
     private boolean ProductoUnico;
     private byte[] Image;
+    @SerializedName(value = "iTipoImagen", alternate = {"ITipoImagen"})
     private int ITipoImagen;
+    @SerializedName(value = "cCodigoColor", alternate = {"CCodigoColor"})
     private String CCodigoColor;
+    @SerializedName(value = "cCodigoImagen", alternate = {"CCodigoImagen"})
     private String CCodigoImagen;
     private TimeData TiempoInicio;
     private TimeData TiempoFinal;

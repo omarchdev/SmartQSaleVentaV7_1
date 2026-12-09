@@ -90,6 +90,7 @@ public class mCabeceraVenta {
     private mVendedor vendedor = new mVendedor();
     private boolean ventaCredito = false;
     private String observacion="";
+    @SerializedName(value = "estadoCpe", alternate = {"cEstadoCPE"})
     private String cEstadoCPE;
     private String codeStatusCPE;
 

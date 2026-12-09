@@ -2,7 +2,6 @@ package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 
 import android.content.Context
 import android.os.AsyncTask
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar
@@ -20,7 +19,6 @@ class AsyncPedidos(context:Context){
 
 
 
-    val bdConnectionSql=BdConnectionSql.getSinglentonInstance()
     var listenerObtenerPedidos:ListenerObtenerPedidos?=null
     private var idUltimoPedido=0
     var context=context
@@ -91,7 +89,12 @@ class AsyncPedidos(context:Context){
          fun ResultActualizaEstado(estadoEntrega: EstadoEntrega)
    }
     fun ActualizaEstadoEntrega(idPedido:Int):EstadoEntrega{
-        return BdConnectionSql.getSinglentonInstance().ActualizarEstadoEntrega(idPedido)
+        return try {
+            val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, idPedido)
+            iPedidoRespository.ActualizarEstadoEntrega(sol).execute().body() ?: EstadoEntrega(false, "")
+        } catch (e: Exception) {
+            EstadoEntrega(false, "")
+        }
     }
     fun ActualizarEstadoEntregado(idPedido:Int){
          GlobalScope.launch {
@@ -107,7 +110,23 @@ class AsyncPedidos(context:Context){
 
          GlobalScope.launch  {
 
-            var r=BdConnectionSql.getSinglentonInstance().GuardarDetallePedido(pedido)
+            val r = try {
+                val idOp = if (pedido.operarios.size > 0) pedido.operarios[0].idOperario else 0
+                val req = GuardarDetallePedidoCwRequest(
+                    pedido.idCabecera,
+                    pedido.observacionPedido ?: "",
+                    pedido.horaInicio ?: "",
+                    pedido.horaFinal ?: "",
+                    idOp,
+                    pedido.zonaServicio?.idZona ?: 0,
+                    pedido.zonaServicio?.idMarca ?: 0,
+                    pedido.zonaServicio?.color ?: ""
+                )
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario)
+                iPedidoRespository.GuardarDetallePedidoCW(sol).execute().body() ?: 99.toByte()
+            } catch (e: Exception) {
+                99.toByte()
+            }
            launch(Dispatchers.Main){
                 when(r){
 
@@ -121,7 +140,11 @@ class AsyncPedidos(context:Context){
 
     inner class ObtenerCabecerasPedidosTemp():AsyncTask<Int,Void,List<mCabeceraPedido>>(){
         override fun doInBackground(vararg params: Int?): List<mCabeceraPedido> {
-            return bdConnectionSql.ObtenerPedidosTimer(params[0]!!)
+            return try {
+                iPedidoRespository.ObtenerPedidosTimer(codeCia, TIPO_CONSULTA, params[0]!!).execute().body() ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
         }
 
         override fun onPostExecute(result: List<mCabeceraPedido>?) {
@@ -141,8 +164,12 @@ class AsyncPedidos(context:Context){
         var desde=""
         var hasta=""
 
-        override fun doInBackground(vararg params: Void?): List<mCabeceraPedido> {
-            return bdConnectionSql.ObtenerPedidos(desde,hasta,idCliente)
+        override fun doInBackground(vararg params: Void?): List<mCabeceraPedido>? {
+            return try {
+                iPedidoRespository.ObtenerPedidosPeriodo(codeCia, TIPO_CONSULTA, desde, hasta, idCliente).execute().body()
+            } catch (e: Exception) {
+                null
+            }
         }
 
         override fun onPostExecute(result:List<mCabeceraPedido>?) {
@@ -173,7 +200,18 @@ class AsyncPedidos(context:Context){
                                  cIdentificador:String){
 
          GlobalScope.launch  {
-            var lista = BdConnectionSql.getSinglentonInstance().ObtenerPedidosTiendaV2(fi, ff, cIdentificador)
+            val lista = try {
+                iPedidoRespository.ObtenerPedidosTiendaV2(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    fi,
+                    ff,
+                    cIdentificador,
+                    Constantes.ConfigTienda.idTipoZonaServicio
+                ).execute().body() ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
 
            launch(Dispatchers.Main){
                 listenerObtenerPedidos?.PedidosResultado(lista)
@@ -184,7 +222,11 @@ class AsyncPedidos(context:Context){
 
     fun ObtenerHoraActual(listenerHoraActual: ListenerHoraActual){
          GlobalScope.launch  {
-            var t=BdConnectionSql.getSinglentonInstance().ObtenerHoraActual()
+            val t = try {
+                iPedidoRespository.ObtenerHoraActual().execute().body() ?: Tiempo()
+            } catch (e: Exception) {
+                Tiempo()
+            }
            launch(Dispatchers.Main){
                 listenerHoraActual.HoraActualEncontrada(t)
             }
@@ -198,12 +240,14 @@ class AsyncPedidos(context:Context){
 
             val marca=iZonaServicioRepository.ObtenerMarcasAutos(codeCia,TIPO_CONSULTA).execute().body()
 
-            var cabeceraPedido=BdConnectionSql.
-                    getSinglentonInstance().
-                    ObtenerDatosPedidoCW(idCabeceraPedido)
-            var operarios=BdConnectionSql.
-                    getSinglentonInstance().
-                    ObtenerOperariosPedido(idCabeceraPedido)
+            val datosCw = try {
+                iPedidoRespository.ObtenerDatosPedidoCW(codeCia, TIPO_CONSULTA, idCabeceraPedido).execute().body()
+                    ?: DatosPedidoCwResponse()
+            } catch (e: Exception) {
+                DatosPedidoCwResponse()
+            }
+            val cabeceraPedido = datosCw.cabeceraPedido ?: mCabeceraPedido()
+            val operarios = datosCw.operarios
 
             val modelo=iZonaServicioRepository.ObtenerModelosCW(codeCia,TIPO_CONSULTA,Constantes.Tienda.cTipoZonaServicio).execute().body()
 

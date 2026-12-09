@@ -7,9 +7,9 @@ import static com.omarchdev.smartqsale.smartqsaleventas.Model.CiaTiendaKt.GetJso
 import android.app.Dialog;
 import android.content.Context;
 import android.os.AsyncTask;
+import android.util.Base64;
 
 import com.google.gson.Gson;
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar;
 import com.omarchdev.smartqsale.smartqsaleventas.DialogFragments.DialogCargaAsync;
@@ -21,13 +21,23 @@ import com.omarchdev.smartqsale.smartqsaleventas.Model.ResponseCodProducto;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultPack;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultProcces;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
+import com.omarchdev.smartqsale.smartqsaleventas.Model.TipoModificadorPack;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.Variante;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mAlmacen;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mProduct;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ActualizarEstadoVentaRapidaRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ActualizarProductoRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.AlmacenProductoDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.CategoriaPackPrecioItemDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ConfigPackDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.DatosCompraProductoResponseDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.GuardarPrecioCategoriaRequestDto;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICategoriaRepository;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IProductoRepository;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IVarianteRepo;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ProductCrudDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.VarianteDto;
 
 import org.apache.poi.util.Beta;
 
@@ -52,7 +62,6 @@ public class AsyncProducto {
     DialogCargaAsync dialogCargaAsync;
     String mensaje;
     Dialog dialog;
-    BdConnectionSql bdConnectionSql = BdConnectionSql.getSinglentonInstance();
     RespuestaProducto respuestaProducto;
     List<mProduct> listaProducto;
     ObtenerProductos obtenerProductos;
@@ -139,7 +148,17 @@ public class AsyncProducto {
         }
 
         protected Byte doInBackground(Integer... integers) {
-            return Byte.valueOf(AsyncProducto.this.bdConnectionSql.ActualizarEstadoVentaRapida(integers[0].intValue(), this.Estado));
+            try {
+                ActualizarEstadoVentaRapidaRequestDto req = new ActualizarEstadoVentaRapidaRequestDto(
+                        integers[0], this.Estado);
+                SolicitudEnvio<ActualizarEstadoVentaRapidaRequestDto> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iProductoRepository.ActualizarEstadoVentaRapida(sol).execute().body();
+                return res != null ? res : Constantes.EstadosAppLoguin.EstadoErrorProc;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return Constantes.EstadosAppLoguin.EstadoErrorProc;
+            }
         }
 
         protected void onPostExecute(Byte aByte) {
@@ -315,7 +334,6 @@ public class AsyncProducto {
         this.context = context;
         dialogCargaAsync = new DialogCargaAsync(context);
         mensaje = "";
-        bdConnectionSql = BdConnectionSql.getSinglentonInstance();
         listaProducto = new ArrayList<>();
         campoNombreCodigo = "";
         idCategoria = 0;
@@ -352,7 +370,25 @@ public class AsyncProducto {
         }
 
         protected Integer doInBackground(List<CategoriaPack>... lists) {
-            return Integer.valueOf(AsyncProducto.this.bdConnectionSql.GuardarPrecioCategoria(lists[0], this.idPack));
+            try {
+                List<CategoriaPackPrecioItemDto> items = new ArrayList<>();
+                if (lists[0] != null) {
+                    for (CategoriaPack cp : lists[0]) {
+                        items.add(new CategoriaPackPrecioItemDto(
+                                cp.getIdCategoriaPack(),
+                                cp.getIdCategoria(),
+                                cp.getPrecio() != null ? cp.getPrecio() : BigDecimal.ZERO));
+                    }
+                }
+                GuardarPrecioCategoriaRequestDto req = new GuardarPrecioCategoriaRequestDto(this.idPack, items);
+                SolicitudEnvio<GuardarPrecioCategoriaRequestDto> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Integer res = iProductoRepository.GuardarPrecioCategoria(sol).execute().body();
+                return res != null ? res : 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         protected void onPostExecute(Integer integer) {
@@ -392,7 +428,15 @@ public class AsyncProducto {
 
         @Override
         protected List<mProduct> doInBackground(String... strings) {
-            return bdConnectionSql.ObtenerProductosConfigAvanzada(strings[0], metodo);
+            try {
+                String desc = strings.length > 0 && strings[0] != null ? strings[0] : "";
+                return mapProducts(iProductoRepository
+                        .ObtenerProductosConfigAvanzada(codeCia, TIPO_CONSULTA, desc, metodo & 0xFF)
+                        .execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new ArrayList<>();
+            }
         }
 
         @Override
@@ -532,7 +576,15 @@ public class AsyncProducto {
 
         @Override
         protected List<mProduct> doInBackground(Void... voids) {
-            return bdConnectionSql.BusquedaProductoCongifPack(metodoBusqueda, parametro, idCategoria);
+            try {
+                String p = parametro != null ? parametro : "";
+                return mapProducts(iProductoRepository
+                        .BusquedaProductoConfigPack(codeCia, TIPO_CONSULTA, idCategoria, p)
+                        .execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new ArrayList<>();
+            }
         }
 
         @Override
@@ -552,8 +604,28 @@ public class AsyncProducto {
 
         @Override
         protected mProduct doInBackground(ConfigPack... configPacks) {
-
-            return bdConnectionSql.IngresarProductoPack(configPacks[0]);
+            try {
+                ConfigPackDto dto = toConfigPackDto(configPacks[0]);
+                SolicitudEnvio<ConfigPackDto> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, dto, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                ProductCrudDto res = iProductoRepository.IngresarProductoPack(sol).execute().body();
+                if (res == null) return null;
+                mProduct p = new mProduct();
+                p.setIdProduct(res.getIdProduct());
+                p.setcKey(res.getCKey());
+                p.setcProductName(res.getCProductName());
+                p.setStockDisponible(res.getStockDisponible());
+                p.setPrecioVenta(res.getPrecioVenta());
+                p.setMetodoGuardado(configPacks[0].getMetodoGuardado());
+                p.setIdPack(res.getIdSubCategoria());
+                p.setNumItem(res.getIdCategoria());
+                p.setIdTipoModifica(res.getIdAreaProduccion());
+                p.setMontoModifica(res.getDCantidadMaximaPedido());
+                return p;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -573,7 +645,16 @@ public class AsyncProducto {
 
         @Override
         protected Byte doInBackground(ConfigPack... configPacks) {
-            return bdConnectionSql.EliminarProductoPack(configPacks[0]);
+            try {
+                ConfigPackDto dto = toConfigPackDto(configPacks[0]);
+                SolicitudEnvio<ConfigPackDto> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, dto, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iProductoRepository.EliminarProductoPack(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -594,13 +675,45 @@ public class AsyncProducto {
 
         @Override
         protected List<ConfigPack> doInBackground(Integer... integers) {
-
-            if (Constantes.TipoModificadoresPack.listadoModificadoresPack.isEmpty()) {
-                Constantes.TipoModificadoresPack.listadoModificadoresPack.addAll(bdConnectionSql.GetTipoModificadoresPack());
-
+            try {
+                if (Constantes.TipoModificadoresPack.listadoModificadoresPack.isEmpty()) {
+                    List<TipoModificadorPack> mods = iProductoRepository
+                            .GetTipoModificadoresPack(codeCia, TIPO_CONSULTA)
+                            .execute().body();
+                    if (mods != null) {
+                        Constantes.TipoModificadoresPack.listadoModificadoresPack.addAll(mods);
+                    }
+                }
+                ProductCrudDto cfg = iProductoRepository
+                        .ConfigProduct(codeCia, TIPO_CONSULTA, integers[0])
+                        .execute().body();
+                product = cfg != null ? fromProductCrudDto(cfg) : new mProduct();
+                List<ConfigPackDto> packDtos = iProductoRepository
+                        .GetProductosPack(codeCia, TIPO_CONSULTA, integers[0])
+                        .execute().body();
+                List<ConfigPack> list = new ArrayList<>();
+                if (packDtos != null) {
+                    for (ConfigPackDto d : packDtos) {
+                        ConfigPack cp = new ConfigPack();
+                        cp.setIdTipo(d.getIdTipo());
+                        cp.setIdItem(d.getIdItem());
+                        cp.setNumItem(d.getNumItem());
+                        cp.setcDescripcion(d.getCDescripcion());
+                        cp.setCodigoProducto(d.getCodigoProducto());
+                        cp.setPrecio(d.getPrecio());
+                        cp.setCantidad(d.getCantidad());
+                        cp.setIdPack(d.getIdPack());
+                        cp.setIdTipoModifica(d.getIdTipoModifica());
+                        cp.setMontoModifica(d.getMontoModifica());
+                        list.add(cp);
+                    }
+                }
+                return list;
+            } catch (Exception e) {
+                e.printStackTrace();
+                if (product == null) product = new mProduct();
+                return null;
             }
-            product = bdConnectionSql.ConfigProduct(integers[0].intValue());
-            return bdConnectionSql.getProductosPack(integers[0]);
         }
 
         @Override
@@ -620,7 +733,15 @@ public class AsyncProducto {
 
         @Override
         protected Byte doInBackground(Integer... integers) {
-            return bdConnectionSql.EliminarProducto(integers[0]);
+            try {
+                SolicitudEnvio<Integer> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, integers[0], Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iProductoRepository.EliminarProducto(sol).execute().body();
+                return res != null ? res : (byte) 0;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 0;
+            }
         }
 
         @Override
@@ -641,7 +762,32 @@ public class AsyncProducto {
 
         @Override
         protected List<Variante> doInBackground(Integer... integers) {
-            return bdConnectionSql.GenerarVariantes(integers[0]);
+            try {
+                SolicitudEnvio<Integer> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, integers[0], Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                List<VarianteDto> dtos = iVarianteRepo.GenerarVariantes(sol).execute().body();
+                List<Variante> list = new ArrayList<>();
+                if (dtos != null) {
+                    for (VarianteDto d : dtos) {
+                        Variante v = new Variante();
+                        v.setIdVariante(d.getIdVariante());
+                        v.setCodigoVariante(d.getCodigoVariante());
+                        v.setStockProducto(d.getStockProducto());
+                        v.setPrecioCompra(d.getPrecioCompra());
+                        v.setPrecioVenta(d.getPrecioVenta());
+                        v.setNombreVariante(d.getNombreVariante());
+                        v.setEstadoEliminado(d.getEstadoEliminado());
+                        v.setCodigoBarra(d.getCodigoBarra());
+                        v.setLista(d.getLista());
+                        v.setPVMultiple(d.getPVMultiple());
+                        list.add(v);
+                    }
+                }
+                return list;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -661,11 +807,17 @@ public class AsyncProducto {
 
         @Override
         protected Byte doInBackground(mProduct... mProducts) {
-            byte respuesta = 0;
-
-            respuesta = bdConnectionSql.ActualizarProducto(mProducts[0], estadoConfigVaria);
-
-            return respuesta;
+            try {
+                ActualizarProductoRequestDto req = new ActualizarProductoRequestDto(
+                        toProductCrudDto(mProducts[0]), estadoConfigVaria);
+                SolicitudEnvio<ActualizarProductoRequestDto> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iProductoRepository.ActualizarProducto(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -687,14 +839,24 @@ public class AsyncProducto {
 
         @Override
         protected Byte doInBackground(mProduct... mProducts) {
-            byte respuesta = 0;
-            respuesta = bdConnectionSql.VerificarCodigoProducto(mProducts[0].getcKey());
-            if (respuesta == 0) {
-
-                respuesta = bdConnectionSql.ActualizarProducto(mProducts[0], estadoConfigVaria);
+            try {
+                Byte r = iProductoRepository.VerificarCodigoProducto(
+                        codeCia, TIPO_CONSULTA, mProducts[0].getcKey() != null ? mProducts[0].getcKey() : "")
+                        .execute().body();
+                byte respuesta = r != null ? r : (byte) 3;
+                if (respuesta == 0) {
+                    ActualizarProductoRequestDto req = new ActualizarProductoRequestDto(
+                            toProductCrudDto(mProducts[0]), estadoConfigVaria);
+                    SolicitudEnvio<ActualizarProductoRequestDto> sol = new SolicitudEnvio<>(
+                            codeCia, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                    Byte act = iProductoRepository.ActualizarProducto(sol).execute().body();
+                    respuesta = act != null ? act : (byte) 99;
+                }
+                return respuesta;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
             }
-
-            return respuesta;
         }
 
         @Override
@@ -716,7 +878,19 @@ public class AsyncProducto {
 
         @Override
         protected ResultProcces doInBackground(mProduct... mProducts) {
-            return bdConnectionSql.GuardarNuevoProducto(mProducts[0]);
+            try {
+                SolicitudEnvio<ProductCrudDto> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, toProductCrudDto(mProducts[0]),
+                        Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                ResultProcces res = iProductoRepository.GuardarNuevoProducto(sol).execute().body();
+                if (res != null) return res;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            ResultProcces err = new ResultProcces();
+            err.setCodeResult(99);
+            err.setMessageResult("Hubo un inconveniente para guardar el producto.Por favor,verifique su conexión a internet");
+            return err;
         }
 
         @Override
@@ -745,12 +919,15 @@ public class AsyncProducto {
 
         @Override
         protected Byte doInBackground(mProduct... mProducts) {
-            byte respuesta = 0;
-            respuesta = bdConnectionSql.VerificarCodigoProducto(mProducts[0].getcKey());
-            if (respuesta == 0) {
-//                respuesta= bdConnectionSql.GuardarNuevoProducto(mProducts[0]);
+            try {
+                Byte r = iProductoRepository.VerificarCodigoProducto(
+                        codeCia, TIPO_CONSULTA, mProducts[0].getcKey() != null ? mProducts[0].getcKey() : "")
+                        .execute().body();
+                return r != null ? r : (byte) 3;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 3;
             }
-            return respuesta;
         }
 
         @Override
@@ -771,7 +948,15 @@ public class AsyncProducto {
 
         @Override
         protected mProduct doInBackground(Integer... integers) {
-            return bdConnectionSql.ObtenerProductoId(integers[0]);
+            try {
+                ProductCrudDto dto = iProductoRepository
+                        .ObtenerProductoId(codeCia, TIPO_CONSULTA, integers[0])
+                        .execute().body();
+                return dto != null ? fromProductCrudDto(dto) : null;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -821,17 +1006,16 @@ public class AsyncProducto {
 
         @Override
         protected List<mProduct> doInBackground(Byte... bytes) {
-            if (bytes[0] == 100 || bytes[0] == 104 || bytes[0] == 109) {
-                listaProducto = bdConnectionSql.ObtenerProductosConfiguracion(0, "", bytes[0]);
-            } else if (bytes[0] == 103) {
-                listaProducto = bdConnectionSql.ObtenerProductosConfiguracion(0, campoNombreCodigo, bytes[0]);
-            } else if (bytes[0] == 105) {
-                listaProducto = bdConnectionSql.ObtenerProductosConfiguracion(idCategoria, "", bytes[0]);
-            } else if (bytes[0] == 108) {
-                listaProducto = bdConnectionSql.ObtenerProductosConfiguracion(0, "", bytes[0]);
-            } else if (bytes[0] == 110) {
-                listaProducto = bdConnectionSql.ObtenerProductosConfiguracion(0, "", bytes[0]);
-
+            try {
+                byte metodo = bytes[0];
+                int cat = (metodo == 105) ? idCategoria : 0;
+                String param = (metodo == 103 && campoNombreCodigo != null) ? campoNombreCodigo : "";
+                listaProducto = mapProducts(iProductoRepository
+                        .ObtenerProductosConfiguracion(codeCia, TIPO_CONSULTA, cat, param, metodo & 0xFF)
+                        .execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                listaProducto = new ArrayList<>();
             }
             return listaProducto;
         }
@@ -1050,8 +1234,15 @@ public class AsyncProducto {
 
         @Override
         protected List<mProduct> doInBackground(Integer... integers) {
-
-            productList = bdConnectionSql.ProductosEnAlmacenSeleccionado(integers[0], descripcion);
+            try {
+                String desc = descripcion != null ? descripcion : "";
+                productList = mapProducts(iProductoRepository
+                        .ProductosEnAlmacenSeleccionado(codeCia, TIPO_CONSULTA, integers[0], desc)
+                        .execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                productList = null;
+            }
             return productList;
         }
 
@@ -1081,7 +1272,15 @@ public class AsyncProducto {
 
         @Override
         protected List<mProduct> doInBackground(Void... voids) {
-            return bdConnectionSql.ProductosParaCompra(descripcion);
+            try {
+                String desc = descripcion != null ? descripcion : "";
+                return mapProducts(iProductoRepository
+                        .ProductosParaCompra(codeCia, TIPO_CONSULTA, desc)
+                        .execute().body());
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -1106,10 +1305,30 @@ public class AsyncProducto {
 
         @Override
         protected Void doInBackground(Integer... integers) {
-
-            precioCompra = bdConnectionSql.obtenerPrecioCompraProducto(integers[0]);
-            listaAlmacens = bdConnectionSql.obtenerAlmacenesProducto(integers[0]);
-
+            try {
+                DatosCompraProductoResponseDto res = iProductoRepository
+                        .ObtenerDatosCompraProducto(codeCia, TIPO_CONSULTA, integers[0])
+                        .execute().body();
+                if (res != null) {
+                    precioCompra = res.getPrecioCompra();
+                    listaAlmacens = new ArrayList<>();
+                    for (AlmacenProductoDto a : res.getAlmacenes()) {
+                        listaAlmacens.add(new mAlmacen(
+                                a.getIdAlmacen(),
+                                a.getDescripcionAlmacen(),
+                                a.getEsTienda(),
+                                a.getCantidad(),
+                                a.getIdTiendaUbicacion()));
+                    }
+                } else {
+                    precioCompra = new BigDecimal(-10);
+                    listaAlmacens = null;
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                precioCompra = new BigDecimal(-10);
+                listaAlmacens = null;
+            }
             return null;
         }
 
@@ -1233,7 +1452,16 @@ public class AsyncProducto {
 
         @Override
         protected ProductoEnVenta doInBackground(Void... voids) {
-            return bdConnectionSql.EditarCantidadProducto(new ProductoEnVenta(), idCabeceraPedido);
+            try {
+                SolicitudEnvio<ProductoEnVenta> sol = new SolicitudEnvio<>(
+                        codeCia, TIPO_CONSULTA, new ProductoEnVenta(),
+                        Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                return iPedidoRespository.EditarCantidadProducto(sol, idCabeceraPedido).execute().body();
+            } catch (Exception e) {
+                ProductoEnVenta err = new ProductoEnVenta();
+                err.setIdDetallePedido(-99);
+                return err;
+            }
         }
 
         @Override
@@ -1245,9 +1473,129 @@ public class AsyncProducto {
             if (listenerActualizarCantidad != null) {
                 listenerActualizarCantidad.ResultadoActualizar(productoEnVenta);
             }
-
         }
     }
+
+    private List<mProduct> mapProducts(List<ProductCrudDto> dtos) {
+            List<mProduct> list = new ArrayList<>();
+            if (dtos == null) return list;
+            for (ProductCrudDto d : dtos) {
+                list.add(fromProductCrudDto(d));
+            }
+            return list;
+        }
+
+        private ConfigPackDto toConfigPackDto(ConfigPack c) {
+            return new ConfigPackDto(
+                    c.getIdPack(),
+                    c.getIdItem(),
+                    c.getNumItem(),
+                    c.getIdTipo(),
+                    c.getcDescripcion() != null ? c.getcDescripcion() : "",
+                    c.getCodigoProducto() != null ? c.getCodigoProducto() : "",
+                    c.getPrecio() != null ? c.getPrecio() : BigDecimal.ZERO,
+                    c.getCantidad() != null ? c.getCantidad() : BigDecimal.ZERO,
+                    c.getMetodoGuardado(),
+                    c.getMontoModifica() != null ? c.getMontoModifica() : BigDecimal.ZERO,
+                    c.getIdTipoModifica()
+            );
+        }
+
+        private ProductCrudDto toProductCrudDto(mProduct p) {
+            String imgB64 = (p.getbImage() != null && p.getbImage().length > 0)
+                    ? Base64.encodeToString(p.getbImage(), Base64.NO_WRAP)
+                    : null;
+            return new ProductCrudDto(
+                    p.getIdProduct(),
+                    p.getcKey() != null ? p.getcKey() : "",
+                    p.getCodigoBarra() != null ? p.getCodigoBarra() : "",
+                    p.getcProductName() != null ? p.getcProductName() : "",
+                    p.getStockDisponible() != null ? p.getStockDisponible() : BigDecimal.ZERO,
+                    p.getStockReserva() != null ? p.getStockReserva() : BigDecimal.ZERO,
+                    p.getdQuantity(),
+                    p.getCantidadReserva(),
+                    p.getPrecioVenta() != null ? p.getPrecioVenta() : BigDecimal.ZERO,
+                    p.getPrecioCompra() != null ? p.getPrecioCompra() : BigDecimal.ZERO,
+                    p.getcAdditionalInformation() != null ? p.getcAdditionalInformation() : "",
+                    p.getObservacionProducto() != null ? p.getObservacionProducto() : "",
+                    p.getEstadoActivo() != null ? p.getEstadoActivo() : "A",
+                    p.getEstadoVisible() != null ? p.getEstadoVisible() : "V",
+                    p.isEsFavorito(),
+                    p.isControlStock(),
+                    p.isControlPeso(),
+                    p.getIdCategoria(),
+                    imgB64,
+                    p.getTipoRepresentacionImagen(),
+                    p.getCodigoColor() != null ? p.getCodigoColor() : "",
+                    p.getCodigoForma() != null ? p.getCodigoForma() : "",
+                    p.getIdProductImage(),
+                    p.isEstadoVariante(),
+                    p.isTipoPack(),
+                    p.isEstadoModificador(),
+                    p.getUnidadMedida() != null ? p.getUnidadMedida() : "",
+                    p.isMultiplePVenta(),
+                    p.getIdSubCategoria(),
+                    p.getIdUnidadMedida(),
+                    p.getIdAreaProduccion(),
+                    p.ispVentaLibre(),
+                    p.isbControlTiempo(),
+                    p.isbSeModificoImagen(),
+                    p.isbVisibleWeb(),
+                    p.isComboSimple(),
+                    p.getDCantidadMaximaPedido() != null ? p.getDCantidadMaximaPedido() : BigDecimal.TEN,
+                    p.getDescripcionCategoria() != null ? p.getDescripcionCategoria() : "",
+                    p.getDescripcionSubCategoria() != null ? p.getDescripcionSubCategoria() : "",
+                    p.getPriceProductList() != null ? p.getPriceProductList() : new ArrayList<>()
+            );
+        }
+
+        private mProduct fromProductCrudDto(ProductCrudDto d) {
+            mProduct p = new mProduct();
+            p.setIdProduct(d.getIdProduct());
+            p.setcKey(d.getCKey());
+            p.setCodigoBarra(d.getCodigoBarra());
+            p.setcProductName(d.getCProductName());
+            p.setcUnit(" ");
+            p.setStockDisponible(d.getStockDisponible());
+            p.setStockReserva(d.getStockReserva());
+            p.setdQuantity(d.getDQuantity());
+            p.setCantidadReserva(d.getCantidadReserva());
+            p.setPrecioVenta(d.getPrecioVenta());
+            p.setPrecioCompra(d.getPrecioCompra());
+            p.setcAdditionalInformation(d.getCAdditionalInformation());
+            p.setObservacionProducto(d.getObservacionProducto());
+            p.setEstadoActivo(d.getEstadoActivo());
+            p.setEstadoVisible(d.getEstadoVisible());
+            p.setEsFavorito(d.getEsFavorito());
+            p.setControlStock(d.getControlStock());
+            p.setControlPeso(d.getControlPeso());
+            p.setIdCategoria(d.getIdCategoria());
+            if (d.getBImageBase64() != null && !d.getBImageBase64().isEmpty()) {
+                p.setbImage(Base64.decode(d.getBImageBase64(), Base64.DEFAULT));
+            }
+            p.setTipoRepresentacionImagen(d.getTipoRepresentacionImagen());
+            p.setCodigoColor(d.getCodigoColor());
+            p.setCodigoForma(d.getCodigoForma());
+            p.setIdProductImage(d.getIdProductImage());
+            p.setEstadoVariante(d.getEstadoVariante());
+            p.setTipoPack(d.getTipoPack());
+            p.setEstadoModificador(d.getEstadoModificador());
+            p.setUnidadMedida(d.getUnidadMedida());
+            p.setMultiplePVenta(d.getMultiplePVenta());
+            p.setIdSubCategoria(d.getIdSubCategoria());
+            p.setIdUnidadMedida(d.getIdUnidadMedida());
+            p.setIdAreaProduccion(d.getIdAreaProduccion());
+            p.setpVentaLibre(d.getPVentaLibre());
+            p.setbControlTiempo(d.getBControlTiempo());
+            p.setbSeModificoImagen(d.getBSeModificoImagen());
+            p.setbVisibleWeb(d.getBVisibleWeb());
+            p.setComboSimple(d.getComboSimple());
+            p.setDCantidadMaximaPedido(d.getDCantidadMaximaPedido());
+            p.setDescripcionCategoria(d.getDescripcionCategoria());
+            p.setDescripcionSubCategoria(d.getDescripcionSubCategoria());
+            p.setPriceProductList(d.getPriceProductList());
+            return p;
+        }
 
     ListenerDisponibilidadVariantes listenerDisponibilidadVariantes;
 

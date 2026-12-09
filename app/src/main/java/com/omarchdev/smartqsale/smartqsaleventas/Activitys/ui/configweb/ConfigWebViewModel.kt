@@ -1,12 +1,23 @@
 package com.omarchdev.smartqsale.smartqsaleventas.Activitys.ui.configweb
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultProcces
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICompanyRepository
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class ConfigWebViewModel : ViewModel() {
+
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iCompanyRepository = retro.create(ICompanyRepository::class.java)
 
     val linkBase= Constantes.ConfigTienda.cLinkBaseWeb
     val linkResult=MutableLiveData<String>().apply{postValue(Constantes.ConfigTienda.cLinkBaseWeb)}
@@ -21,7 +32,12 @@ class ConfigWebViewModel : ViewModel() {
 
         GlobalScope.launch {
             cargaInit.postValue(true)
-            var a=BdConnectionSql.getSinglentonInstance().GetCodeWeb()
+            val a = try {
+                val res = iCompanyRepository.GetCodeWeb(codeCia, TIPO_CONSULTA).execute().body()
+                res?.messageResult ?: ""
+            } catch (e: Exception) {
+                ""
+            }
             cargaInit.postValue(false)
             UrlInit.apply{postValue(a)}
 
@@ -55,11 +71,17 @@ class ConfigWebViewModel : ViewModel() {
     fun GuardarUrlLink() {
 
         GlobalScope.launch {
-            var r= BdConnectionSql.getSinglentonInstance().GuardarUrlCompanyTienda(urlIngresado)
-            if(r.get(1).toString().toInt()==100){
-                resultGuardarOk.apply { postValue(r.get(2).toString())  }
+            val r = try {
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, urlIngresado)
+                iCompanyRepository.GuardarUrlCompanyTienda(sol).execute().body()
+                    ?: ResultProcces(0, "Existe un inconveniente al guardar la informacion.Verifique su conexión a internet.")
+            } catch (e: Exception) {
+                ResultProcces(0, "Existe un inconveniente al guardar la informacion.Verifique su conexión a internet.")
+            }
+            if(r.codeResult==100){
+                resultGuardarOk.apply { postValue(r.messageResult) }
             }else{
-                resultGuardarError.apply { postValue(r.get(2).toString())  }
+                resultGuardarError.apply { postValue(r.messageResult) }
             }
         }
     }

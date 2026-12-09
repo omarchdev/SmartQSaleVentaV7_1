@@ -1,18 +1,26 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 import android.content.Context
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.Html
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ObtenerNombreTienda
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.PdfGenerator
 import com.omarchdev.smartqsale.smartqsaleventas.Model.*
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import java.math.BigDecimal
 
 class AsyncReportePeriodo(context:Context){
+
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iPedidoRepository = retro.create(IPedidoRespository::class.java)
 
     private var d=ControladorProcesoCargar(context)
     private var textoHtml=""
@@ -355,17 +363,18 @@ class AsyncReportePeriodo(context:Context){
         fun ObtenerReportePeriodo(idTienda:Int,fInicio:String,fFinal:String,fechaInicio:String,fechaFinal:String){
         d.IniciarDialogCarga("Generando Reporte")
          GlobalScope.launch  {
-
-            var productos=BdConnectionSql.
-                    getSinglentonInstance().ProductosVendidosPorFechaTienda(idTienda,fInicio,fFinal)
-            var totalesPorTienda=BdConnectionSql.getSinglentonInstance().TotalesPorTienda(idTienda,fInicio,fFinal)
-            var pagosDocumentos=BdConnectionSql.getSinglentonInstance().PagosPorDocumentoPago(idTienda,fInicio,fFinal)
-
-            var pagosPorTipo=BdConnectionSql.getSinglentonInstance().PagosPorTiposPagoTiendas(idTienda,fInicio,fFinal)
-
-            var descuentos=BdConnectionSql.getSinglentonInstance().DescuentosPorTienda(idTienda,fInicio,fFinal)
-
-            var movimientos=BdConnectionSql.getSinglentonInstance().obtenerMovimientosCaja(idTienda,fInicio,fFinal)
+            val data = try {
+                iPedidoRepository.ObtenerReportePeriodoData(codeCia, TIPO_CONSULTA, idTienda, fInicio, fFinal).execute().body()
+                    ?: ReportePeriodoDataResponse()
+            } catch (e: Exception) {
+                ReportePeriodoDataResponse()
+            }
+            val productos = data.productos
+            val totalesPorTienda = data.totalesPorTienda
+            val pagosDocumentos = data.pagosDocumentos
+            val pagosPorTipo = data.pagosPorTipo
+            val descuentos = data.descuentos
+            val movimientos = data.movimientos
             if(idTienda==0) {
                 textoHtml = GenerarReporteTodasTiendas(ArrayList(productos), ArrayList(pagosDocumentos)
                         , ArrayList(pagosPorTipo), ArrayList(descuentos), ArrayList(movimientos), fechaInicio, fechaFinal,ArrayList(totalesPorTienda))

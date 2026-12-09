@@ -6,7 +6,6 @@ import android.widget.Toast
 import com.omarchdev.smartqsale.smartqsaleventas.AsyncTask.fortMoneda
 import com.omarchdev.smartqsale.smartqsaleventas.Bluetooth.BluetoothConnection
 import com.omarchdev.smartqsale.smartqsaleventas.Bluetooth.WifiConnection
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.DbHelper
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
 import com.omarchdev.smartqsale.smartqsaleventas.ConsultaHttp.bg
@@ -512,8 +511,6 @@ class cImpresion(context: Context) {
                             printOptions.ImprimirFactura(docVenta)
                             printOptions.CerrarConexion()
                             wifiConnection.CloseConnection()
-                            var c = BdConnectionSql.getSinglentonInstance()
-                            c.Demo()
                             r = "R"
                         } else {
                             r = "ER"

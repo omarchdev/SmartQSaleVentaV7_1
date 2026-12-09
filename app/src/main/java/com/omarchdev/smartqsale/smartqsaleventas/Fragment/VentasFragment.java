@@ -1045,29 +1045,34 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
     }
 
     public void PantallaInicio() {
-
-        if (TipoPantallaPedido != null) {
-            switch (TipoPantallaPedido) {
-                case Constantes.TipoPantallaPedido.NORMAL:
-                    try {
-                        btnModoVenta.setText("Vehiculo");
-                        content_venta1.setVisibility(View.VISIBLE);
-                        content_venta2.setVisibility(View.GONE);
-                    } catch (Exception ex) {
-                        Log.d("", ex.toString());
-                    }
-                    if (Constantes.ConfigTienda.bCategoriaDefecto) {
-                        CargaCategoriaAutomatica();
-                    } else {
-                        PantallaCategorias();
-                    }
-                    break;
-                case Constantes.TipoPantallaPedido.VEHICULO:
-                    btnModoVenta.setText("Productos");
-                    content_venta1.setVisibility(View.GONE);
-                    content_venta2.setVisibility(View.VISIBLE);
-                    break;
-            }
+        if (TipoPantallaPedido == null || TipoPantallaPedido.trim().isEmpty()) {
+            TipoPantallaPedido = (Constantes.ConfigTienda.cTipoPantallaPedido != null && !Constantes.ConfigTienda.cTipoPantallaPedido.trim().isEmpty())
+                    ? Constantes.ConfigTienda.cTipoPantallaPedido.trim()
+                    : Constantes.TipoPantallaPedido.NORMAL;
+        }
+        switch (TipoPantallaPedido) {
+            case Constantes.TipoPantallaPedido.NORMAL:
+                try {
+                    btnModoVenta.setText("Vehiculo");
+                    content_venta1.setVisibility(View.VISIBLE);
+                    content_venta2.setVisibility(View.GONE);
+                } catch (Exception ex) {
+                    Log.d("", ex.toString());
+                }
+                if (Constantes.ConfigTienda.bCategoriaDefecto) {
+                    CargaCategoriaAutomatica();
+                } else {
+                    PantallaCategorias();
+                }
+                break;
+            case Constantes.TipoPantallaPedido.VEHICULO:
+                btnModoVenta.setText("Productos");
+                content_venta1.setVisibility(View.GONE);
+                content_venta2.setVisibility(View.VISIBLE);
+                break;
+            default:
+                PantallaCategorias();
+                break;
         }
 
     }
@@ -3718,7 +3723,7 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         protected Void doInBackground(Void... voids) {
 
             Pedido p = controladorVentas.getPedidoUltimoPedido();
-            idCabeceraActual = p.getCabeceraPedido().getIdCabecera();
+            idCabeceraActual = (p != null && p.getCabeceraPedido() != null) ? p.getCabeceraPedido().getIdCabecera() : 0;
             medioPagoList = new ControladorMediosPago().GetMediosPago();
             mediosPago = medioPagoList;
             if (idCabeceraActual != 0) {
@@ -3726,17 +3731,17 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
                 cabeceraPedido = p.getCabeceraPedido();
                 TipoDescuento = cabeceraPedido.getTipoDescuento();
                 if (TipoDescuento == 1) {
-                    CantidadDescuento = cabeceraPedido.getDescuentoPrecio();
+                    CantidadDescuento = cabeceraPedido.getDescuentoPrecio() != null ? cabeceraPedido.getDescuentoPrecio() : new BigDecimal(0);
                 } else if (TipoDescuento == 2) {
-                    CantidadDescuento = cabeceraPedido.getPorcentajeDescuento();
+                    CantidadDescuento = cabeceraPedido.getPorcentajeDescuento() != null ? cabeceraPedido.getPorcentajeDescuento() : new BigDecimal(0);
                 } else if (TipoDescuento == 0) {
                     CantidadDescuento = new BigDecimal(0);
                 }
                 //  detalleVenta.setProductoEnVentaList(p.getListProducto());
-                listproducto = p.getListProducto();
-                vendedor = cabeceraPedido.getVendedor();
+                listproducto = p.getListProducto() != null ? p.getListProducto() : new ArrayList<ProductoEnVenta>();
+                vendedor = cabeceraPedido.getVendedor() != null ? cabeceraPedido.getVendedor() : new mVendedor();
 
-                cliente = cabeceraPedido.getCliente();
+                cliente = cabeceraPedido.getCliente() != null ? cabeceraPedido.getCliente() : new mCustomer();
 
             } else if (idCabeceraActual == 0) {
                 idCabeceraActual = controladorVentas.GenerarNuevoPedido();
@@ -3757,23 +3762,25 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
 
 
                 if (idCabeceraActual != 0) {
-                    CambiarPantallaEstadoProductoUnico(cabeceraPedido.getcEstadoEntregaPedido());
-                    ActualizarInterfazDetallePedido(listproducto);
+                    CambiarPantallaEstadoProductoUnico(cabeceraPedido.getcEstadoEntregaPedido() != null ? cabeceraPedido.getcEstadoEntregaPedido() : "");
+                    ActualizarInterfazDetallePedido(listproducto != null ? listproducto : new ArrayList<ProductoEnVenta>());
 
+                    String descZona = cabeceraPedido.getZonaServicio() != null && cabeceraPedido.getZonaServicio().getDescripcion() != null
+                            ? cabeceraPedido.getZonaServicio().getDescripcion() : "";
                     if (edtPlaca != null) {
-                        edtPlaca.setText(cabeceraPedido.getZonaServicio().getDescripcion());
+                        edtPlaca.setText(descZona);
                     }
-                    ObtenerInformacionVendedor(vendedor);
-                    ObtenerInformacionCliente(cliente);
+                    ObtenerInformacionVendedor(vendedor != null ? vendedor : new mVendedor());
+                    ObtenerInformacionCliente(cliente != null ? cliente : new mCustomer());
                     modificarCantidadProductos();
                     ModificarTextoDescuento();
-                    observacion = cabeceraPedido.getObservacion();
+                    observacion = cabeceraPedido.getObservacion() != null ? cabeceraPedido.getObservacion() : "";
                     ActualizaBotonCobrar();
                     descargaDatos = false;
                     //Snackbar.make(rootView, "Pedido Recuperado", Snackbar.LENGTH_SHORT).show();
                     ModificarValorDescuento();
-                    if (cabeceraPedido.getZonaServicio().getDescripcion().length() > 0) {
-                        btnZonaServicio.setText(cabeceraPedido.getZonaServicio().getDescripcion());
+                    if (descZona.length() > 0) {
+                        btnZonaServicio.setText(descZona);
                     } else {
                         btnZonaServicio.setText(textoZonaServicio);
 

@@ -470,7 +470,7 @@ public abstract class Constantes {
 
     public static abstract class TiposDocPago {
 
-        public static List<mDocPago> listaTipoDocPago;
+        public static List<mDocPago> listaTipoDocPago = new ArrayList<>();
 
     }
 
@@ -686,7 +686,7 @@ public abstract class Constantes {
     }
 
     public static abstract class TiposAtencion {
-        public static List<mTipoAtencion> lista;
+        public static List<mTipoAtencion> lista = new ArrayList<>();
     }
 
 

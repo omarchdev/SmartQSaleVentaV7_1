@@ -5,15 +5,23 @@ import android.os.Bundle
 import androidx.fragment.app.DialogFragment
 import android.util.Log
 import android.view.*
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Model.Tiempo
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mProduct
 import com.omarchdev.smartqsale.smartqsaleventas.R
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
 import kotlinx.android.synthetic.main.df_producto_control_tiempo_nuevo.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class DfProductoControlTiempoPedido():DialogFragment(){
+
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iPedidoRepository = retro.create(IPedidoRespository::class.java)
 
 
     private lateinit var p: mProduct
@@ -50,7 +58,11 @@ class DfProductoControlTiempoPedido():DialogFragment(){
         permitir=false
         txtTitulo.setText((p.descripcionCategoria+" "+p.descripcionSubCategoria.trim()+" "+p.getcProductName()).trim())
          GlobalScope.launch  {
-            val t=BdConnectionSql.getSinglentonInstance().ObtenerHoraActual()
+            val t = try {
+                iPedidoRepository.ObtenerHoraActual().execute().body() ?: Tiempo()
+            } catch (e: Exception) {
+                Tiempo()
+            }
            launch(Dispatchers.Main){
                 edtHoraInicio.setText(t.fecha+" "+t.hora)
                 permitir=true
@@ -62,7 +74,11 @@ class DfProductoControlTiempoPedido():DialogFragment(){
         btnGuardar.setOnClickListener {
             if(permitir){
                  GlobalScope.launch {
-                    val t=BdConnectionSql.getSinglentonInstance().ObtenerHoraActual()
+                    val t = try {
+                        iPedidoRepository.ObtenerHoraActual().execute().body() ?: Tiempo()
+                    } catch (e: Exception) {
+                        Tiempo()
+                    }
                     tiempoTemp=t.fecha+" "+t.hora
                    launch(Dispatchers.Main){
                         try{

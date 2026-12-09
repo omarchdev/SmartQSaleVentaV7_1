@@ -41,6 +41,7 @@ public class mCabeceraPedido {
     @SerializedName("descuentoPrecio")
     private BigDecimal descuentoPrecio;
     private byte tipoDescuento;
+    @SerializedName(value = "pagado", alternate = {"bEstadoPagado"})
     private boolean bEstadoPagado;
     @SerializedName("totalBruto")
     private BigDecimal totalBruto;

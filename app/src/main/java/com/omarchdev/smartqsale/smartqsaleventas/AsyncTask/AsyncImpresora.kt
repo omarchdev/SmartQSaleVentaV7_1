@@ -1,16 +1,26 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 
 import android.content.Context
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mImpresora
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.IAreasProduccionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 
 class AsyncImpresora(context: Context){
 
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iAreasProduccionRepository = retro.create(IAreasProduccionRepository::class.java)
     var controladorProcesoCargar=ControladorProcesoCargar(context)
     var listenerImpresora:ListenerImpresora?=null
     var listenerResultadosImpresoras:ListenerResultadosImpresoras?=null
@@ -33,7 +43,12 @@ class AsyncImpresora(context: Context){
         controladorProcesoCargar.IniciarDialogCarga("Guardando impresora")
          GlobalScope.launch  {
 
-            var byte=BdConnectionSql.getSinglentonInstance().GuardarNuevaImpresora(impresora)
+            val byte = try {
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, impresora)
+                iAreasProduccionRepository.GuardarNuevaImpresora(sol).execute().body() ?: 99.toByte()
+            } catch (e: Exception) {
+                99.toByte()
+            }
            launch(Dispatchers.Main){
                 controladorProcesoCargar.FinalizarDialogCarga()
                 if(byte==100.toByte()){
@@ -49,7 +64,12 @@ class AsyncImpresora(context: Context){
         controladorProcesoCargar.IniciarDialogCarga("Editando impresora")
 
          GlobalScope.launch  {
-            var byte=BdConnectionSql.getSinglentonInstance().EditarImpresora(impresora)
+            val byte = try {
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, impresora)
+                iAreasProduccionRepository.EditarImpresora(sol).execute().body() ?: 99.toByte()
+            } catch (e: Exception) {
+                99.toByte()
+            }
            launch(Dispatchers.Main){
                 controladorProcesoCargar.FinalizarDialogCarga()
 
@@ -69,7 +89,11 @@ class AsyncImpresora(context: Context){
     fun EliminarImpresora(id:Int){
         controladorProcesoCargar.IniciarDialogCarga("Eliminando impresora")
          GlobalScope.launch  {
-            var byte=BdConnectionSql.getSinglentonInstance().EliminarImpresora(id)
+            val byte = try {
+                iAreasProduccionRepository.EliminarImpresora(codeCia, TIPO_CONSULTA, id).execute().body() ?: 99.toByte()
+            } catch (e: Exception) {
+                99.toByte()
+            }
            launch(Dispatchers.Main){
                 controladorProcesoCargar.FinalizarDialogCarga()
                 when(byte){
@@ -84,7 +108,12 @@ class AsyncImpresora(context: Context){
     fun ObtenerImpresora(id:Int){
         controladorProcesoCargar.IniciarDialogCarga("Obteniendo impresora")
          GlobalScope.launch  {
-            var impresora=BdConnectionSql.getSinglentonInstance().ObtenerImpresora(id)
+            val impresora = try {
+                iAreasProduccionRepository.ObtenerImpresora(codeCia, TIPO_CONSULTA, id).execute().body()
+                    ?: mImpresora().apply { idImpresora = -99 }
+            } catch (e: Exception) {
+                mImpresora().apply { idImpresora = -99 }
+            }
            launch(Dispatchers.Main){
                 controladorProcesoCargar.FinalizarDialogCarga()
                 if(impresora.idImpresora!=-99){
@@ -99,7 +128,11 @@ class AsyncImpresora(context: Context){
     fun ObtenerImpresoras(){
 
          GlobalScope.launch  {
-            var lista=BdConnectionSql.getSinglentonInstance().ObtenerImpresoras()
+            val lista = try {
+                iAreasProduccionRepository.ObtenerImpresoras(codeCia, TIPO_CONSULTA).execute().body() ?: emptyList()
+            } catch (e: Exception) {
+                listOf(mImpresora().apply { idImpresora = -99 })
+            }
 
            launch(Dispatchers.Main){
 

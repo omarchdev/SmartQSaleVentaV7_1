@@ -18,6 +18,13 @@ interface IVendedorRepository {
                       @Query("tipoconsulta")tipoConsulta:String,
                       @Query("param")param:String): Call<List<mVendedor>>
 
+    @GET("api/Vendedor/GetVendedoresTienda")
+    fun GetVendedoresTienda(
+        @Query("codecia") codeCia: String,
+        @Query("tipoconsulta") tipoConsulta: String,
+        @Query("idTienda") idTienda: Int
+    ): Call<List<mVendedor>>
+
     @GET("api/Vendedor/ObtenerVendedorPorId")
     fun ObtenerVendedorPorId(
         @Header("idVendedor") idVendedor: Int,

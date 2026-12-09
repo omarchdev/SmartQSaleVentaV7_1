@@ -2,13 +2,26 @@ package com.omarchdev.smartqsale.smartqsaleventas.Activitys.ui.horasentrega
 
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Model.IntervaloHorasEntrega
 import com.omarchdev.smartqsale.smartqsaleventas.Model.LoadingProcessState
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultProcces
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
 import com.omarchdev.smartqsale.smartqsaleventas.Model.TimeHour
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICompanyRepository
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class HorasEntregaViewModel : ViewModel() {
+
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iCompanyRepository = retro.create(ICompanyRepository::class.java)
 
     val horaInicio:MutableLiveData<TimeHour>by lazy {
         MutableLiveData<TimeHour>().also{
@@ -39,7 +52,20 @@ class HorasEntregaViewModel : ViewModel() {
             initCarga.resultOk=false
             initCarga.message=""
             loadingStateGuardar.postValue(initCarga)
-            val result=BdConnectionSql.getSinglentonInstance().GuardarHorasIntervaloEntrega(horaInicio.value,horaFinal.value)
+            val result = try {
+                val sol = SolicitudEnvio(
+                    codeCia,
+                    TIPO_CONSULTA,
+                    IntervaloHorasEntrega(
+                        horaInicio.value ?: TimeHour(),
+                        horaFinal.value ?: TimeHour()
+                    )
+                )
+                iCompanyRepository.GuardarHorasIntervaloEntrega(sol).execute().body()
+                    ?: ResultProcces(99, "Existe un inconveniente al guardar la información. Verifique su conexión a internet")
+            } catch (e: Exception) {
+                ResultProcces(99, "Existe un inconveniente al guardar la información. Verifique su conexión a internet")
+            }
             var EndCarga=LoadingProcessState()
             EndCarga.loading=false
             EndCarga.terminate=true
@@ -47,7 +73,7 @@ class HorasEntregaViewModel : ViewModel() {
             if(result.codeResult==200){
                 EndCarga.resultOk=true
             }else{
-                initCarga.resultOk=false
+                EndCarga.resultOk=false
             }
             loadingStateGuardar.postValue(EndCarga)
 
@@ -56,12 +82,16 @@ class HorasEntregaViewModel : ViewModel() {
     private fun Init(){
         GlobalScope.launch {
             initCharge.postValue(true)
-            var list= BdConnectionSql.getSinglentonInstance().GetIntervaloEntrega()
-            if(list.size==2){
-                horaInicio.postValue(list[0])
-                horaFinal.postValue(list[1])
+            try {
+                val list = iCompanyRepository.GetIntervaloEntrega(codeCia, TIPO_CONSULTA).execute().body()
+                if (list != null && list.size == 2) {
+                    horaInicio.postValue(list[0])
+                    horaFinal.postValue(list[1])
+                }
+            } catch (e: Exception) {
+            } finally {
+                initCharge.postValue(false)
             }
-            initCharge.postValue(false)
         }
     }
 

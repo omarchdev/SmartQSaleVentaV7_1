@@ -1,15 +1,27 @@
 package com.omarchdev.smartqsale.smartqsaleventas.AsyncTask
 
 import android.content.Context
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes
+import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN.TIPO_CONSULTA
 import com.omarchdev.smartqsale.smartqsaleventas.Controlador.ControladorProcesoCargar
+import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
 import com.omarchdev.smartqsale.smartqsaleventas.Model.mTienda
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ICompanyRepository
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.applyConfigEmpresaToConstantes
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.applyTiposAtencionToConstantes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class AsyncTiendas{
+
+    val codeCia = GetJsonCiaTiendaBase64x3()
+    var retro = Retrofit.Builder().baseUrl(Constantes.BASECONN.BASE_URL_API)
+        .addConverterFactory(GsonConverterFactory.create()).build()
+    var iCompanyRepository = retro.create(ICompanyRepository::class.java)
 
 
     var listenerRecuperarTiendas:ListenerRecuperarTiendas?=null
@@ -29,19 +41,35 @@ class AsyncTiendas{
 
     }
     fun ObtenerConfigTienda(idTienda:Int,context: Context){
-    /*    controladorProcesoCargar= ControladorProcesoCargar(context)
-        controladorProcesoCargar?.IniciarDialogCarga("Ingresando a tienda")*/
-         GlobalScope.launch  {
-            var respuesta=BdConnectionSql.getSinglentonInstance().ObtenerConfigTiendaAdmin1(idTienda)
-           launch(Dispatchers.Main){
-            //    controladorProcesoCargar?.FinalizarDialogCarga()
+        Constantes.Tienda.idTienda = idTienda
+        GlobalScope.launch {
+            val respuesta: Byte = try {
+                val cfg = iCompanyRepository.ObtenerConfigTiendaAdmin1(
+                    GetJsonCiaTiendaBase64x3(),
+                    TIPO_CONSULTA
+                ).execute().body()
+                if (cfg != null && cfg.respuesta == 100.toByte()) {
+                    Constantes.Tienda.nombreTienda = cfg.nombreTienda
+                    Constantes.Tienda.esPrincipal = cfg.esPrincipal
+                    Constantes.TokenFactura.rutaApi = cfg.rutaApi
+                    Constantes.TokenFactura.tokenEnvio = cfg.tokenEnvio
+                    Constantes.TokenFactura.tokenP2 = cfg.tokenP2
+                    applyConfigEmpresaToConstantes(cfg.configEmpresa)
+                    applyTiposAtencionToConstantes(cfg.tiposAtencion)
+                    100.toByte()
+                } else {
+                    cfg?.respuesta ?: 99.toByte()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                99.toByte()
+            }
+            launch(Dispatchers.Main){
                 if(respuesta==100.toByte()){
                     listenerConfigTienda?.IngresarTienda()
                 }
-
             }
         }
-
     }
 
     fun ObtenerTiendas(listenerRecuperarTiendas: ListenerRecuperarTiendas?){
@@ -71,7 +99,11 @@ class AsyncTiendas{
     fun ObtenerTiendaId(id:Int){
         controladorProcesoCargar?.IniciarDialogCarga("Obteniendo tienda")
          GlobalScope.launch  {
-            var tienda=BdConnectionSql.getSinglentonInstance().ObtenerTiendaId(id)
+            val tienda = try {
+                iCompanyRepository.ObtenerTiendaId(codeCia, TIPO_CONSULTA, id).execute().body() ?: mTienda()
+            } catch (e: Exception) {
+                mTienda()
+            }
            launch(Dispatchers.Main){
                 controladorProcesoCargar?.FinalizarDialogCarga()
                 listenerTiendaResult?.ResultadoTienda(tienda)
@@ -90,7 +122,12 @@ class AsyncTiendas{
     fun AgregarTienda(tienda:mTienda){
         controladorProcesoCargar?.IniciarDialogCarga("Creando nueva tienda")
          GlobalScope.launch  {
-             var tienda=BdConnectionSql.getSinglentonInstance().GuardarTienda(tienda)
+             val tienda = try {
+                 val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, tienda)
+                 iCompanyRepository.GuardarTienda(sol).execute().body() ?: mTienda().apply { idTienda = 99 }
+             } catch (e: Exception) {
+                 mTienda().apply { idTienda = 99 }
+             }
            launch(Dispatchers.Main){
                 controladorProcesoCargar?.FinalizarDialogCarga()
                 if(tienda.idTienda==99){
@@ -107,7 +144,12 @@ class AsyncTiendas{
     fun ActualizarTienda(m:mTienda){
         controladorProcesoCargar?.IniciarDialogCarga("Actualizando datos de la tienda")
          GlobalScope.launch  {
-            var tienda=BdConnectionSql.getSinglentonInstance().ActualizarTienda(m)
+            val tienda = try {
+                val sol = SolicitudEnvio(codeCia, TIPO_CONSULTA, m)
+                iCompanyRepository.ActualizarTienda(sol).execute().body() ?: mTienda().apply { idTienda = -99 }
+            } catch (e: Exception) {
+                mTienda().apply { idTienda = -99 }
+            }
 
            launch(Dispatchers.Main){
                 controladorProcesoCargar?.FinalizarDialogCarga()

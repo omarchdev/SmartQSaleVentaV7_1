@@ -164,13 +164,13 @@ AsyncCategoria.ListenerCategoria, AsyncAreasProduccion.ListenerAreasProduccion, 
         buttonDelete.setOnClickListener(this);
         buttonEdit.setOnClickListener(this);
         asyncCategoria.setListenerCategoria(this);
-        dialog=cargaAsync.getDialogCarga("Cargando categorías");
-        dialog.show();
-        asyncCategoria.getCategorias();
         asyncProducto.setListenerGetProduct(this);
         asyncCategoria.setDescargarUnidadesMedida(true);
         asyncCategoria.setListenerAreasProduccion(this);
         asyncCategoria.setListenerCantidadMaximaPedido(this);
+        dialog=cargaAsync.getDialogCarga("Cargando categorías");
+        dialog.show();
+        asyncCategoria.getCategorias();
         if(getResources().getInteger(R.integer.ProductoExistente)==estado){
             idProducto=getIntent().getIntExtra(getResources().getString(R.string.CodigoProducto),0);
             estadoModificar=false;
@@ -630,6 +630,7 @@ AsyncCategoria.ListenerCategoria, AsyncAreasProduccion.ListenerAreasProduccion, 
 
     @Override
     public void ObtenerListaUnidadesMedida(List<mUnidadMedida> listaUnidades) {
+        if (listaUnidades == null) return;
         this.listaUnidades=listaUnidades;
         List<String> list=new ArrayList<>();
         fDatosBasicos.UnidadesMedida(this.listaUnidades);

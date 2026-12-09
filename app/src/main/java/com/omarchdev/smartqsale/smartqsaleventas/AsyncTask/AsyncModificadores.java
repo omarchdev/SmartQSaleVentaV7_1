@@ -9,13 +9,15 @@ import android.content.Context;
 import android.os.AsyncTask;
 import android.util.Log;
 
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql;
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes;
 import com.omarchdev.smartqsale.smartqsaleventas.DialogFragments.cProgressDialog;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.DetalleModificador;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.Modificador;
 import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.DetalleModificadorEditRequestDto;
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IModificadorRepository;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ModificadorProductoRequestDto;
+import com.omarchdev.smartqsale.smartqsaleventas.Repository.ProductoModificadorConfigDto;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -31,7 +33,6 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class AsyncModificadores  {
 
 
-    BdConnectionSql bdConnectionSql=BdConnectionSql.getSinglentonInstance();
     ListenerConfigProdMod listenerConfigProdMod;
     Context context;
     ObtenerConfiguracionModificadorProducto obtenerConfiguracionModificadorProducto;
@@ -231,7 +232,19 @@ public class AsyncModificadores  {
 
         @Override
         protected DetalleModificador doInBackground(Integer... integers) {
-            return bdConnectionSql.EliminarDetallaModificador(integers[0],integers[1]);
+            try {
+                DetalleModificadorEditRequestDto req = new DetalleModificadorEditRequestDto(
+                        integers[0], integers[1], "", java.math.BigDecimal.ZERO, 1);
+                SolicitudEnvio<DetalleModificadorEditRequestDto> sol =
+                        new SolicitudEnvio<>(ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                DetalleModificador res = iModificadorRepository.EliminarDetalleModificador(sol).execute().body();
+                if (res != null) return res;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            DetalleModificador err = new DetalleModificador();
+            err.setIdModificador(-5);
+            return err;
         }
 
         @Override
@@ -261,7 +274,23 @@ public class AsyncModificadores  {
 
         @Override
         protected DetalleModificador doInBackground(Void... voids) {
-            return bdConnectionSql.EditarDetalleModificador(idModificador,idDetalleModificador,detalleModificador);
+            try {
+                DetalleModificadorEditRequestDto req = new DetalleModificadorEditRequestDto(
+                        idModificador,
+                        idDetalleModificador,
+                        detalleModificador.getDescripcionModificador() != null ? detalleModificador.getDescripcionModificador() : "",
+                        detalleModificador.getMonto() != null ? detalleModificador.getMonto() : java.math.BigDecimal.ZERO,
+                        detalleModificador.getFactorModificador());
+                SolicitudEnvio<DetalleModificadorEditRequestDto> sol =
+                        new SolicitudEnvio<>(ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                DetalleModificador res = iModificadorRepository.EditarDetalleModificador(sol).execute().body();
+                if (res != null) return res;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            DetalleModificador err = new DetalleModificador();
+            err.setIdDetalleModificador(-5);
+            return err;
         }
 
         @Override
@@ -275,7 +304,13 @@ public class AsyncModificadores  {
 
         @Override
         protected List<Modificador> doInBackground(Void... voids) {
-            return bdConnectionSql.obtenerModificadoresCompany();
+            try {
+                List<Modificador> list = iModificadorRepository.ObtenerModificadoresCompany(ciaCode, TIPO_CONSULTA).execute().body();
+                return list != null ? list : new ArrayList<>();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return null;
+            }
         }
 
         @Override
@@ -295,7 +330,17 @@ public class AsyncModificadores  {
 
         @Override
         protected Byte doInBackground(Integer... integers) {
-            return bdConnectionSql.EliminarModificadorProducto(integers[0],integers[1]);
+            try {
+                ModificadorProductoRequestDto req = new ModificadorProductoRequestDto(
+                        integers[1], 0, integers[0], false, "");
+                SolicitudEnvio<ModificadorProductoRequestDto> sol =
+                        new SolicitudEnvio<>(ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iModificadorRepository.EliminarModificadorProducto(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -304,7 +349,7 @@ public class AsyncModificadores  {
             listenerConfigProdMod.ResultadoEliminarModificadorProducto(aByte);
         }
     }
-    private class ObtenerConfiguracionModificadorProducto extends AsyncTask<Integer,Void,List<BdConnectionSql.ProductoModificador>> {
+    private class ObtenerConfiguracionModificadorProducto extends AsyncTask<Integer,Void,List<ProductoModificadorConfigDto>> {
 
         @Override
         protected void onPreExecute() {
@@ -314,26 +359,29 @@ public class AsyncModificadores  {
         }
 
         @Override
-        protected List<BdConnectionSql.ProductoModificador> doInBackground(Integer... integers) {
-
-
-            return bdConnectionSql.obtenerCongifModificadorProduct(integers[0]);
-
-
+        protected List<ProductoModificadorConfigDto> doInBackground(Integer... integers) {
+            try {
+                List<ProductoModificadorConfigDto> list =
+                        iModificadorRepository.ObtenerConfigModificadorProducto(ciaCode, TIPO_CONSULTA, integers[0]).execute().body();
+                return list != null ? list : new ArrayList<>();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new ArrayList<>();
+            }
         }
 
         @Override
-        protected void onPostExecute(List<BdConnectionSql.ProductoModificador> productoModificadors) {
+        protected void onPostExecute(List<ProductoModificadorConfigDto> productoModificadors) {
 
             super.onPostExecute(productoModificadors);
             boolean estado=false;
             List<Modificador> listGeneral=new ArrayList<>();
             List<Modificador> listModProd=new ArrayList<>();
             Modificador modificador;
-            for(BdConnectionSql.ProductoModificador productoModificador:productoModificadors){
+            for(ProductoModificadorConfigDto productoModificador:productoModificadors){
                 if(productoModificador.getTipo()==1){
 
-                     estado=productoModificador.isEstado();
+                     estado=productoModificador.getEstado();
 
                 }
                 else if(productoModificador.getTipo()==2){
@@ -378,7 +426,14 @@ public class AsyncModificadores  {
 
         @Override
         protected List<Modificador> doInBackground(String... strings) {
-            return bdConnectionSql.obtenerModificadores(strings[0]);
+            try {
+                String param = strings.length > 0 && strings[0] != null ? strings[0] : "";
+                List<Modificador> list = iModificadorRepository.BuscarModificadores(ciaCode, TIPO_CONSULTA, param).execute().body();
+                return list != null ? list : new ArrayList<>();
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new ArrayList<>();
+            }
         }
 
         @Override
@@ -399,7 +454,19 @@ public class AsyncModificadores  {
 
         @Override
         protected Modificador doInBackground(Integer... integers) {
-            return bdConnectionSql.insertarModificador(integers[0],integers[1]);
+            try {
+                ModificadorProductoRequestDto req = new ModificadorProductoRequestDto(
+                        integers[0], integers[1], 0, false, "");
+                SolicitudEnvio<ModificadorProductoRequestDto> sol =
+                        new SolicitudEnvio<>(ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Modificador res = iModificadorRepository.AgregarModificadorProducto(sol).execute().body();
+                if (res != null) return res;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            Modificador err = new Modificador();
+            err.setIdModificador(-10);
+            return err;
         }
 
         @Override
@@ -441,7 +508,17 @@ public class AsyncModificadores  {
 
         @Override
         protected Byte doInBackground(Boolean... booleans) {
-            return bdConnectionSql.ActualizarEstadoModProd(idProducto,estado);
+            try {
+                ModificadorProductoRequestDto req = new ModificadorProductoRequestDto(
+                        idProducto, 0, 0, estado, "");
+                SolicitudEnvio<ModificadorProductoRequestDto> sol =
+                        new SolicitudEnvio<>(ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Byte res = iModificadorRepository.ActualizarEstadoModificadorProducto(sol).execute().body();
+                return res != null ? res : (byte) 99;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return 99;
+            }
         }
 
         @Override
@@ -561,7 +638,17 @@ public class AsyncModificadores  {
 
         @Override
         protected Modificador doInBackground(Integer... integers) {
-            return bdConnectionSql.EliminarModificador(integers[0]);
+            try {
+                SolicitudEnvio<Integer> sol = new SolicitudEnvio<>(
+                        ciaCode, TIPO_CONSULTA, integers[0], Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Modificador res = iModificadorRepository.EliminarModificador(sol).execute().body();
+                if (res != null) return res;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            Modificador err = new Modificador();
+            err.setIdModificador(-5);
+            return err;
         }
 
         @Override
@@ -585,7 +672,19 @@ public class AsyncModificadores  {
 
         @Override
         protected Modificador doInBackground(Void... voids) {
-            return bdConnectionSql.EditarModificador(idModificador,Descripcion);
+            try {
+                ModificadorProductoRequestDto req = new ModificadorProductoRequestDto(
+                        0, idModificador, 0, false, Descripcion != null ? Descripcion : "");
+                SolicitudEnvio<ModificadorProductoRequestDto> sol =
+                        new SolicitudEnvio<>(ciaCode, TIPO_CONSULTA, req, Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
+                Modificador res = iModificadorRepository.EditarModificador(sol).execute().body();
+                if (res != null) return res;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            Modificador err = new Modificador();
+            err.setIdModificador(-5);
+            return err;
         }
 
         @Override

@@ -2,11 +2,13 @@ package com.omarchdev.smartqsale.smartqsaleventas.Activitys.ui.pedidoreservaresu
 
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.omarchdev.smartqsale.smartqsaleventas.ConexionBd.BdConnectionSql
 import com.omarchdev.smartqsale.smartqsaleventas.Constantes.Constantes.BASECONN
 import com.omarchdev.smartqsale.smartqsaleventas.Model.GetJsonCiaTiendaBase64x3
 import com.omarchdev.smartqsale.smartqsaleventas.Model.LoadingProcessState
+import com.omarchdev.smartqsale.smartqsaleventas.Model.ResultProcces
 import com.omarchdev.smartqsale.smartqsaleventas.Model.ResumenPedido
+import com.omarchdev.smartqsale.smartqsaleventas.Model.SolicitudEnvio
+import com.omarchdev.smartqsale.smartqsaleventas.Model.VerificadoPedidoRequest
 import com.omarchdev.smartqsale.smartqsaleventas.Repository.IPedidoRespository
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -51,7 +53,12 @@ class ViewModel : ViewModel() {
             val sState = LoadingProcessState()
             val id=listResumePedido.value!![position].idPedido
 
-            val result=BdConnectionSql.getSinglentonInstance().updateVerificadoPedido(id,bEstado)
+            val result = try {
+                val sol = SolicitudEnvio(codeCia, BASECONN.TIPO_CONSULTA, VerificadoPedidoRequest(id, bEstado))
+                iPedidoRepository.ActualizarVerificadoPedido(sol).execute().body() ?: ResultProcces(0, "")
+            } catch (e: Exception) {
+                ResultProcces(0, "")
+            }
             if(result.codeResult==200){
                 listResumePedido.value!!.find { x->x.idPedido==id }!!.marcado=bEstado
             }
