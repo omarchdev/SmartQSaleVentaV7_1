@@ -911,16 +911,23 @@ public class AsyncProcesoVenta {
                     new PedidoVentaPermite(integers[0], ValidaPagos),
                     Constantes.Terminal.idTerminal,
                     Constantes.Usuario.idUsuario);
-            ProcessResult<Integer> result = new ProcessResult<>();
+            ProcessResult<Integer> result = null;
             try {
                 result = iPedidoRespository.PermitirPedidoVentaV2(sol).execute().body();
             } catch (IOException e) {
                 e.printStackTrace();
+            } catch (Exception e) {
+                e.printStackTrace();
             }
             ResultProcces re = new ResultProcces();
-            re.setMessageResult(result.getMessageResult());
-            re.setCodeResult(result.getCodeResult());
-            re.setCodeProcess(result.getData());
+            if (result != null) {
+                re.setMessageResult(result.getMessageResult());
+                re.setCodeResult(result.getCodeResult());
+                re.setCodeProcess(result.getData());
+            } else {
+                re.setCodeResult((byte) 99);
+                re.setMessageResult("No se pudo verificar el permiso de venta");
+            }
             // return bdConnectionSql.PermitirVenta(integers[0],ValidaPagos);
             return re;
         }

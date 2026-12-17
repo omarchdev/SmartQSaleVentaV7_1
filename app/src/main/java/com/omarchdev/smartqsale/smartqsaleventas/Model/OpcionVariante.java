@@ -1,5 +1,7 @@
 package com.omarchdev.smartqsale.smartqsaleventas.Model;
 
+import com.google.gson.annotations.SerializedName;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,8 +13,10 @@ public class OpcionVariante  {
 
     int idOpcionVariante;
     int idProduct;
+    @SerializedName(value = "descripcion", alternate = {"Descripcion"})
     String Descripcion;
     int iNumIntem;
+    @SerializedName(value = "valores", alternate = {"Valores"})
     String Valores;
     List<ValorOpcionVariante> listValores;
 

@@ -625,8 +625,17 @@ public class dialogCobroVenta extends DialogFragment implements View.OnClickList
                         spnDetraccion.getSelectedItemPosition()
                 ).getCodigo();
             }
+            int idTipoAtencion = this.rgAtencion.getCheckedRadioButtonId();
+            if (idTipoAtencion <= 0) {
+                if (TiposAtencion.lista != null && !TiposAtencion.lista.isEmpty()
+                        && TiposAtencion.lista.get(0).getIdTipoAtencion() > 0) {
+                    idTipoAtencion = TiposAtencion.lista.get(0).getIdTipoAtencion();
+                } else {
+                    idTipoAtencion = 1;
+                }
+            }
             listenerVentaFinalizada.GuardarPagos(this.cantidadACuenta,
-                    idDocPago, generaDoc, this.rgAtencion.getCheckedRadioButtonId(),
+                    idDocPago, generaDoc, idTipoAtencion,
                     this.montoUtilizarPromocion, this.edtObservacion.getEditText().getText().toString(),
                     new BigDecimal(ReplaceCommaToDot(txtMontoDetraccion.getEditText().getText().toString())),
                     new BigDecimal(ReplaceCommaToDot(txtPorcentajeDetraccion.getEditText().getText().toString())),

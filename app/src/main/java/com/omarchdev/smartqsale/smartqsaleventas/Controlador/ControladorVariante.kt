@@ -27,17 +27,17 @@ class ControladorVariante {
         try {
             val variantesApi= iVarianteRepo.GetVariantesBase(codeCia, "2", idProduct)
             val variantesExec=variantesApi.execute()
-            val variantesBase =variantesExec.body()
-            list = ArrayList(variantesBase!!.opciones)
+            val variantesBase = variantesExec.body() ?: return null
+            list = ArrayList(variantesBase.opciones)
             if (list.size == 1) {
                 list.add(OpcionVariante())
                 list.add(OpcionVariante())
             } else if (list.size == 2) {
                 list.add(OpcionVariante())
             }
-            listVariantes = ArrayList(variantesBase!!.valoresOpciones)
+            listVariantes = ArrayList(variantesBase.valoresOpciones)
 
-            for (i in list!!.indices) {
+            for (i in list.indices) {
                 for (a in listVariantes.indices) {
                     if (listVariantes[a].numItemPadre == i + 1) {
                         list[i].listValores.add(listVariantes[a])
@@ -48,7 +48,7 @@ class ControladorVariante {
                 if (list.size > 0) {
                     var i = list.size - 1
                     while (0 <= i) {
-                        if (list[i].listValores[0].descripcion == "") {
+                        if (list[i].listValores.isEmpty() || list[i].listValores[0].descripcion == "") {
                             list.removeAt(i)
                         }
                         i--
@@ -57,7 +57,7 @@ class ControladorVariante {
             } catch (e: Exception) {
                 e.toString()
             }
-        } catch (e: SQLException) {
+        } catch (e: Exception) {
             e.printStackTrace()
             list = null
         } finally {

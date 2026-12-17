@@ -1121,8 +1121,12 @@ public class AsyncProducto {
                 ResultPack result = iProductoRepository.GetContenidoPack(
                         TIPO_CONSULTA,
                         codeCia, integers[0]).execute().body();
-                list = result.getPrecioCategoria();
-                return result.getDetallePack();
+                if (result == null) {
+                    list = new ArrayList<>();
+                    return new ArrayList<>();
+                }
+                list = result.getPrecioCategoria() != null ? result.getPrecioCategoria() : new ArrayList<>();
+                return result.getDetallePack() != null ? result.getDetallePack() : new ArrayList<>();
 
             } catch (IOException e) {
                 e.printStackTrace();

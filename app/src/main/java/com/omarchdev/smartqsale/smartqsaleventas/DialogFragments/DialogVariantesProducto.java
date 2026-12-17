@@ -259,8 +259,8 @@ public class DialogVariantesProducto extends DialogFragment implements AsyncVari
             if (txtInformacionProducto != null) txtInformacionProducto.setText(descripcion != null ? descripcion : "");
             if (contenedorValores != null) contenedorValores.setVisibility(View.INVISIBLE);
             if (txtAlertaValores != null) txtAlertaValores.setVisibility(View.INVISIBLE);
-            asyncVariantes.ObtenerValoresVariante(idProducto);
             asyncVariantes.setVariantesProduct(this);
+            asyncVariantes.ObtenerValoresVariante(idProducto);
             if (avLoadingIndicatorView != null) avLoadingIndicatorView.show();
         } catch (Exception e) {
             e.printStackTrace();

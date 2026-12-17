@@ -69,9 +69,9 @@ public class mCabeceraVenta {
     private BigDecimal totalCambio = new BigDecimal(0);
     @SerializedName("totalDescuento")
     private BigDecimal totalDescuento = new BigDecimal(0);
-    @SerializedName("totalExonerada")
+    @SerializedName(value = "totalExonerada", alternate = {"totalExonerado"})
     private BigDecimal totalExonerada = new BigDecimal(0);
-    @SerializedName("totalGratuita")
+    @SerializedName(value = "totalGratuita", alternate = {"totalGratuito"})
     private BigDecimal totalGratuita = new BigDecimal(0);
     @SerializedName("totalGravado")
     private BigDecimal totalGravado = new BigDecimal(0);

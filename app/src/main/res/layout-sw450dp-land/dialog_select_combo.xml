@@ -47,7 +47,11 @@
                 android:id="@+id/clickNumberPickerView"
                 android:layout_width="160dp"
                 android:layout_height="48dp"
+                app:decimal_number="0"
+                app:min_value="1"
+                app:picker_corner_radius="10"
                 app:pickers_background_color="@color/gray_100"
+                app:swipe_enabled="false"
                 app:value_background_color="@color/colorPrimary"
                 app:value_text_color="@color/white" />
         </LinearLayout>

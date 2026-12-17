@@ -1527,7 +1527,6 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         this.cuentaDetraccion = cuentaDetraccion;
         this.usaDetraccion = usaDetraccion;
         this.codigoDetraccion=codigoDetraccion;
-        asyncProcesoVenta.VerificarPermitirVenta(idCabeceraActual, true);
         asyncProcesoVenta.setiVerificarPermitirVenta(new AsyncProcesoVenta.IVerificarPermitirVenta() {
             @Override
             public void PermitirVentaPedido() {
@@ -1548,6 +1547,7 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
             }
 
         });
+        asyncProcesoVenta.VerificarPermitirVenta(idCabeceraActual, true);
 
     }
 
@@ -3636,9 +3636,16 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
     }
 
     private void MostrarVentaFallida() {
+        MostrarVentaFallida(null);
+    }
 
+    private void MostrarVentaFallida(String mensajeDetalle) {
+
+        String mensaje = (mensajeDetalle != null && !mensajeDetalle.trim().isEmpty())
+                ? mensajeDetalle
+                : "Existe un error al procesar la venta";
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-        builder.setTitle("Error").setMessage("Existe un error al procesar la venta");
+        builder.setTitle("Error").setMessage(mensaje);
         builder.setPositiveButton("Salir", (dialog, which) -> {
 
         });
@@ -4103,25 +4110,46 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         @Override
         protected mRespuestaVenta doInBackground(Integer... integers) {
 
+            BigDecimal cambioSeguro = CantidadCambio != null ? CantidadCambio.multiply(new BigDecimal(-1)) : BigDecimal.ZERO;
+            BigDecimal promocionSegura = montoPromocion != null ? montoPromocion : BigDecimal.ZERO;
+            String observacionSegura = observacion != null ? observacion : "";
+            BigDecimal montoDetraccionSeguro = montoDetraccion != null ? montoDetraccion : BigDecimal.ZERO;
+            BigDecimal porcentajeDetraccionSeguro = porcentajeDetraccion != null ? porcentajeDetraccion : BigDecimal.ZERO;
+            String cuentaDetraccionSegura = cuentaDetraccion != null ? cuentaDetraccion : "";
+            String codigoDetraccionSeguro = codigoDetraccion != null ? codigoDetraccion : "";
+
             VentaGeneracion ventaGeneracion = new VentaGeneracion(integers[0],
-                    CantidadCambio.multiply(new BigDecimal(-1)), integers[1],
+                    cambioSeguro, integers[1],
                     generaDocumento, idTipoAtencionP,
-                    montoPromocion, observacion, GenerarFecha(),
-                    montoDetraccion,porcentajeDetraccion,
-                    cuentaDetraccion,usaDetraccion,codigoDetraccion);
+                    promocionSegura, observacionSegura, GenerarFecha(),
+                    montoDetraccionSeguro, porcentajeDetraccionSeguro,
+                    cuentaDetraccionSegura, usaDetraccion, codigoDetraccionSeguro);
             SolicitudEnvio<VentaGeneracion> solicitudEnvio = new SolicitudEnvio<>(codeCia, "2", ventaGeneracion,
                     Constantes.Terminal.idTerminal, Constantes.Usuario.idUsuario);
             mRespuestaVenta r = new mRespuestaVenta();
             String data = new Gson().toJson(solicitudEnvio);
             String temp2 = data;
             try {
-                r = iPedidoRespository.GenerarVentaV5(solicitudEnvio).execute().body();
-                r.getCabeceraVenta().setRucEmisor(Constantes.Empresa.NumRuc);
+                retrofit2.Response<mRespuestaVenta> response = iPedidoRespository.GenerarVentaV5(solicitudEnvio).execute();
+                if (response.isSuccessful() && response.body() != null) {
+                    r = response.body();
+                    if (r.getCabeceraVenta() != null) {
+                        r.getCabeceraVenta().setRucEmisor(Constantes.Empresa.NumRuc);
+                    }
+                } else {
+                    android.util.Log.e("ProcesarVenta", "GenerarVentaV5 HTTP " + response.code() + " - " + response.message());
+                    r.setMensaje("Error HTTP " + response.code() + " al procesar la venta");
+                }
             } catch (IOException e) {
-                e.toString();
+                android.util.Log.e("ProcesarVenta", "GenerarVentaV5 IOException", e);
+                if (r.getMensaje() == null || r.getMensaje().isEmpty()) {
+                    r.setMensaje("Error de conexión al procesar la venta");
+                }
             } catch (Exception ex) {
-
-                ex.toString();
+                android.util.Log.e("ProcesarVenta", "GenerarVentaV5 Exception", ex);
+                if (r.getMensaje() == null || r.getMensaje().isEmpty()) {
+                    r.setMensaje("Error inesperado al procesar la venta");
+                }
          /*       bdConnectionSql.GenerarVenta(
                         integers[0], CantidadCambio.multiply(new BigDecimal(-1))
                         , integers[1], generaDocumento, idTipoAtencionP, montoPromocion, observacion);*/
@@ -4135,56 +4163,60 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
             listTemporal = lista;
             resultadoComprobante.setCodeSuccess(200);
             cabeceraVenta = r.getCabeceraVenta();
-            cabeceraVenta.setIdentificador(cabeceraPedido.getIdentificadorPedido());
-            cabeceraVenta.setIdTipoDocPago(integers[1]);
-            HttpConsultas c = new HttpConsultas();
+            if (cabeceraVenta != null) {
+                if (cabeceraPedido != null) {
+                    cabeceraVenta.setIdentificador(cabeceraPedido.getIdentificadorPedido());
+                }
+                cabeceraVenta.setIdTipoDocPago(integers[1]);
+                HttpConsultas c = new HttpConsultas();
 
 
-            if (Constantes.Empresa.Razon_Social != null) {
-                if (Constantes.Empresa.Razon_Social.length() > 0) {
-                    cabeceraVenta.setEmisor(Constantes.Empresa.Razon_Social);
-                } else {
-                    cabeceraVenta.setEmisor(Constantes.Tienda.nombreTienda);
+                if (Constantes.Empresa.Razon_Social != null) {
+                    if (Constantes.Empresa.Razon_Social.length() > 0) {
+                        cabeceraVenta.setEmisor(Constantes.Empresa.Razon_Social);
+                    } else {
+                        cabeceraVenta.setEmisor(Constantes.Tienda.nombreTienda);
+                    }
                 }
-            }
-            if (Constantes.ConfigTienda.bUsa_Facturacion && generaDocumento) {
-                resultadoComprobante.setCodeSuccess(0);
-                if (Constantes.ConfigTienda.CodeFacturacion.equals(Constantes.TFacturacion.cNuFactura)) {
-                    resultadoComprobante = c.GenerarDocumentoElectronicoNubefact(new mDocVenta(r.getCabeceraVenta(), lista));
-                } else if (Constantes.ConfigTienda.CodeFacturacion.equals(Constantes.TFacturacion.cActFactura)) {
-                    facturaActivaController = new FacturaActivaController();
-                    resultadoComprobante = facturaActivaController.EmitirComprobanteElectronicoV2(new mDocVenta(r.getCabeceraVenta(), lista));
+                if (Constantes.ConfigTienda.bUsa_Facturacion && generaDocumento) {
+                    resultadoComprobante.setCodeSuccess(0);
+                    if (Constantes.ConfigTienda.CodeFacturacion.equals(Constantes.TFacturacion.cNuFactura)) {
+                        resultadoComprobante = c.GenerarDocumentoElectronicoNubefact(new mDocVenta(cabeceraVenta, lista));
+                    } else if (Constantes.ConfigTienda.CodeFacturacion.equals(Constantes.TFacturacion.cActFactura)) {
+                        facturaActivaController = new FacturaActivaController();
+                        resultadoComprobante = facturaActivaController.EmitirComprobanteElectronicoV2(new mDocVenta(cabeceraVenta, lista));
 
-                }
-                resultadoComprobante.setUsaFactura(true);
-                if (Constantes.Empresa.cDireccion != null) {
-                    if (Constantes.Empresa.cDireccion.length() > 0) {
-                        cabeceraVenta.setNombreCiudad(Constantes.Empresa.cDireccion);
                     }
-                }
-                if (resultadoComprobante.getRptaSunat().getEnlace() != null) {
-                    if (resultadoComprobante.getRptaSunat().getEnlace().length() > 0) {
-                        cabeceraVenta.setEnlace(resultadoComprobante.getRptaSunat().getEnlace());
-                    }
-                }
-                if (resultadoComprobante.getRptaSunat().getCodigo_hash() != null) {
-                    if (resultadoComprobante.getRptaSunat().getCodigo_hash().length() > 0) {
-                        cabeceraVenta.setCodigoHash(resultadoComprobante.getRptaSunat().getCodigo_hash());
-                    }
-                }
-                if (Constantes.Empresa.NumRuc != null) {
-                    if (Constantes.Empresa.NumRuc.length() > 0) {
-                        if (Constantes.ConfigTienda.LinkTicket.isEmpty()) {
-                            cabeceraVenta.setRucEmisor(Constantes.Empresa.NumRuc);
-                            cabeceraVenta.setEnlaceNf("https://www.nubefact.com/" + cabeceraVenta.getRucEmisor());
-                        } else {
-                            cabeceraVenta.setEnlaceNf(Constantes.ConfigTienda.LinkTicket);
+                    resultadoComprobante.setUsaFactura(true);
+                    if (Constantes.Empresa.cDireccion != null) {
+                        if (Constantes.Empresa.cDireccion.length() > 0) {
+                            cabeceraVenta.setNombreCiudad(Constantes.Empresa.cDireccion);
                         }
                     }
-                }
-                cabeceraVenta.setcValorTotal(a.Convertir(
-                        String.format("%.2f", cabeceraVenta.getTotalPagado()), true));
+                    if (resultadoComprobante.getRptaSunat() != null && resultadoComprobante.getRptaSunat().getEnlace() != null) {
+                        if (resultadoComprobante.getRptaSunat().getEnlace().length() > 0) {
+                            cabeceraVenta.setEnlace(resultadoComprobante.getRptaSunat().getEnlace());
+                        }
+                    }
+                    if (resultadoComprobante.getRptaSunat() != null && resultadoComprobante.getRptaSunat().getCodigo_hash() != null) {
+                        if (resultadoComprobante.getRptaSunat().getCodigo_hash().length() > 0) {
+                            cabeceraVenta.setCodigoHash(resultadoComprobante.getRptaSunat().getCodigo_hash());
+                        }
+                    }
+                    if (Constantes.Empresa.NumRuc != null) {
+                        if (Constantes.Empresa.NumRuc.length() > 0) {
+                            if (Constantes.ConfigTienda.LinkTicket != null && Constantes.ConfigTienda.LinkTicket.isEmpty()) {
+                                cabeceraVenta.setRucEmisor(Constantes.Empresa.NumRuc);
+                                cabeceraVenta.setEnlaceNf("https://www.nubefact.com/" + cabeceraVenta.getRucEmisor());
+                            } else {
+                                cabeceraVenta.setEnlaceNf(Constantes.ConfigTienda.LinkTicket);
+                            }
+                        }
+                    }
+                    cabeceraVenta.setcValorTotal(a.Convertir(
+                            String.format("%.2f", cabeceraVenta.getTotalPagado()), true));
 
+                }
             }
             /*BdConnectionSql.getSinglentonInstance().
                     ActualizarCabeceraVentaIdFacturacionElectronica(cabeceraVenta.getIdVenta(), resultadoComprobante);*/
@@ -4195,7 +4227,7 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
         protected void onPostExecute(mRespuestaVenta aByte) {
             asyncProducto.getObtenerProductosVenta(parametroBusqueda, (byte) 108, 0);
 
-            if (aByte.getValorRespuesta() > 0) {
+            if (aByte != null && aByte.getValorRespuesta() > 0) {
                 //    PantallaCategorias();
                 if (Constantes.ConfigTienda.bSeleccionar_cliente_iniciar_pedido) {
                     pendienteSeleccionClientePostVenta = true;
@@ -4210,12 +4242,16 @@ public class VentasFragment extends Fragment implements DialogGuardarPedido.Capt
                 }
                 //GenerarNuevoPedido2(aByte.getValorRespuesta());
                 GenerarNuevoPedido2(aByte.getValorRespuesta(), aByte.getCliente(), aByte.getFechaEntregaTemp());
-            } else if (aByte.getValorRespuesta() == 0) {
-                MostrarVentaFallida();
-                listTemporal.clear();
+            } else {
+                MostrarVentaFallida(aByte != null ? aByte.getMensaje() : "");
+                if (listTemporal != null) {
+                    listTemporal.clear();
+                }
             }
             asyncPedido.ConsultaAforoDisponible();
-            dialog.dismiss();
+            if (dialog != null && dialog.isShowing()) {
+                dialog.dismiss();
+            }
 
         }
     }
